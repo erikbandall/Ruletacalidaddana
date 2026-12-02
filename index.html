@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ruleta de la Calidad</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: piso de planta en día de feria: ruidoso, claro, competitivo, legible a 5 metros.
+   IDEA: la ruleta es un volante de máquina con brida y tornillos; el timer es una torre Andon.
+   PICTURE: ruleta grande a la izquierda, tablero de líneas a la derecha; pregunta a pantalla completa.
+   COLOUR and TYPE: azul Dana #1C85C7, negro, blanco y grises acero; Saira Condensed para rotulación, Barlow para texto.
+   LAYOUT: franja de precaución arriba, ruleta + tablero, superposiciones para pregunta/config/editor. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#e7e5df,#121518);--panel:light-dark(#ffffff,#1c2126);--ink:light-dark(#15181b,#eef0f2);
+ --mute:light-dark(#5d656c,#9aa4ad);--line:light-dark(#cfccc4,#2e353c);--y:#1c85c7;--blk:#0b0d0f;
+ --steel:#0f4f7a;--ok:#1a9e52;--bad:#d7372b;--yl:#5cb8ee}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.hz{height:12px;background:repeating-linear-gradient(-45deg,var(--y) 0 16px,var(--blk) 16px 32px)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px max(3vw,16px)}
+h1,h2,h3,.cond{font-family:"Saira Condensed",sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,4vw,48px);font-weight:800;letter-spacing:.01em}
+.sub{color:var(--mute);font-weight:500}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:44px;padding:8px 16px;border-radius:8px;border:2px solid var(--line);background:var(--panel);font-weight:600}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--y);border-color:var(--y);color:#fff;font-weight:700}
+.btn.dark{background:var(--blk);border-color:var(--blk);color:var(--yl)}
+.stage{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(280px,.85fr);gap:clamp(16px,3vw,40px);padding:8px max(3vw,16px) 32px;align-items:center;max-width:1500px;margin:0 auto}
+.wheelbox{position:relative;width:100%;max-width:min(100%,76vh);aspect-ratio:1;margin:0 auto}
+.wheelbox canvas{position:absolute;inset:0;width:100%;height:100%}
+.pin{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;border-left:clamp(16px,2.2vw,26px) solid transparent;border-right:clamp(16px,2.2vw,26px) solid transparent;border-top:clamp(30px,4vw,48px) solid var(--blk);z-index:2;filter:drop-shadow(0 3px 2px rgba(0,0,0,.35))}
+.pin::after{content:"";position:absolute;left:-10px;top:clamp(-44px,-3.6vw,-27px);width:20px;height:20px;border-radius:50%;background:var(--y);border:3px solid var(--blk)}
+.hub.logo{background:#fff;color:var(--blk);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2%;font-size:clamp(12px,1.5vw,20px)}
+.hub img{width:72%;max-height:46%;object-fit:contain}
+.brand{display:flex;align-items:center;gap:16px}.brand img{height:clamp(40px,5vw,64px);max-width:200px;object-fit:contain;background:#fff;border-radius:8px;padding:6px 10px}
+.hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:22%;aspect-ratio:1;border-radius:50%;border:6px solid var(--y);background:var(--blk);color:#fff;font:800 clamp(16px,2.4vw,30px) "Saira Condensed",sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.4),inset 0 -6px 0 rgba(255,255,255,.08);z-index:2}
+.hub:disabled{opacity:.85;cursor:default}
+.hub:not(:disabled):hover{transform:translate(-50%,-50%) scale(1.04)}
+.side{display:flex;flex-direction:column;gap:14px}
+.turn{background:var(--blk);color:#fff;border-radius:12px;padding:16px 18px;border-left:10px solid var(--y)}
+.turn small{display:block;color:#b9c2ca;font-weight:600}
+.turn .cond{font-size:clamp(28px,3vw,40px);color:var(--yl);font-weight:800}
+.board{background:var(--panel);border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.board h3{font-size:20px;padding:10px 16px;border-bottom:2px solid var(--line);display:flex;justify-content:space-between}
+.row{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .pt{font:800 28px "Saira Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.row.cur{background:var(--y);color:#fff}
+.chip{font-size:13px;font-weight:700;padding:2px 8px;border-radius:99px;border:1.5px solid currentColor;opacity:.75;white-space:nowrap}
+.chip.off{opacity:.25;text-decoration:line-through}
+.big{min-height:64px;font:800 26px "Saira Condensed",sans-serif;letter-spacing:.02em}
+.note{font-size:13px;color:var(--mute)}
+.banner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.6);opacity:0;z-index:3;background:var(--blk);color:#fff;border:5px solid var(--y);padding:14px 28px;border-radius:12px;font:800 clamp(28px,5vw,60px) "Saira Condensed",sans-serif;white-space:nowrap;pointer-events:none;transition:.25s}
+.banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.banner.red{background:var(--bad);color:#fff;border-color:#fff}
+/* overlays */
+.ov{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(9,11,13,.84);backdrop-filter:blur(4px);overflow:auto}
+.ov.open{display:flex}
+.card{background:var(--panel);color:var(--ink);border-radius:16px;width:min(100%,720px);max-height:calc(100vh - 32px);overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.card>.hz{border-radius:16px 16px 0 0}
+.cbody{padding:clamp(18px,3vw,32px);display:flex;flex-direction:column;gap:16px}
+.card h2{font-size:clamp(28px,3.4vw,40px);font-weight:800}
+.tabs{display:flex;gap:6px;background:var(--bg);padding:5px;border-radius:10px}
+.tabs button{flex:1;min-height:44px;border:0;border-radius:7px;background:none;font-weight:700}
+.tabs button.on{background:var(--y);color:#fff}
+label{font-weight:600;font-size:15px;display:flex;flex-direction:column;gap:6px}
+input[type=text],select,textarea{font-size:16px;min-height:44px;padding:8px 12px;border-radius:8px;border:2px solid var(--line);background:var(--bg)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pills button{min-width:48px;min-height:44px;border-radius:8px;border:2px solid var(--line);background:var(--bg);font-weight:700}
+.pills button.on{background:var(--y);border-color:var(--y);color:#fff}
+.check{flex-direction:row;align-items:center;gap:10px}
+.check input{width:22px;height:22px;accent-color:var(--y)}
+.acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+/* question */
+.qcard{width:min(100%,1180px)}
+.qwrap{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(16px,3vw,36px);padding:clamp(18px,3vw,36px)}
+.andon{display:flex;flex-direction:column;align-items:center;gap:10px}
+.tower{background:#23282d;border-radius:14px 14px 4px 4px;padding:10px;display:flex;flex-direction:column;gap:8px;box-shadow:inset 0 0 0 3px #3a4148}
+.lamp{width:clamp(44px,5vw,70px);aspect-ratio:1;border-radius:50%;opacity:.18;transition:opacity .2s,box-shadow .2s}
+.lamp.r{background:#ff3b30}.lamp.a{background:#ffc400}.lamp.g{background:#2ad16b}
+.lamp.on{opacity:1;box-shadow:0 0 22px 6px currentColor}
+.lamp.r.on{color:rgba(255,59,48,.7)}.lamp.a.on{color:rgba(255,196,0,.7)}.lamp.g.on{color:rgba(42,209,107,.7)}
+.lamp.blink{animation:bl .5s steps(2) infinite}
+@keyframes bl{50%{opacity:.25;box-shadow:none}}
+.pole{width:16px;height:22px;background:#5c656d}.base{width:70px;height:12px;border-radius:4px;background:#3a4148}
+.secs{font:800 clamp(40px,5vw,64px)/1 "Saira Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.qhead{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tag{background:var(--y);color:#fff;font:700 18px "Saira Condensed",sans-serif;padding:4px 12px;border-radius:6px}
+.tag.x2{background:var(--ok);color:#fff}
+.qtxt{font:700 clamp(24px,3.2vw,44px)/1.15 "Saira Condensed",sans-serif;text-wrap:balance;margin:14px 0 18px}
+.bar{height:10px;background:var(--line);border-radius:99px;overflow:hidden;margin-bottom:18px}
+.bar i{display:block;height:100%;background:var(--ok);transition:width .1s linear}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.opt{display:flex;align-items:center;gap:14px;text-align:left;min-height:76px;padding:12px 16px;border-radius:12px;border:3px solid var(--line);background:var(--bg);font-size:clamp(17px,1.7vw,22px);font-weight:600}
+.opt b{flex:none;width:44px;height:44px;border-radius:8px;display:grid;place-items:center;background:var(--blk);color:#fff;font:800 24px "Saira Condensed",sans-serif}
+.opt:not(:disabled):hover{border-color:var(--y)}
+.opt.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.opt.no{background:var(--bad);border-color:var(--bad);color:#fff}
+.opt.gone{visibility:hidden}
+.opt:disabled{cursor:default}
+.qfoot{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-top:18px}
+.res{display:none;margin-top:18px;border-radius:12px;padding:16px 18px;border-left:10px solid var(--ok);background:var(--bg)}
+.res.show{display:block}.res.bad{border-color:var(--bad)}
+.res h3{font-size:30px;font-weight:800}
+.res p{margin:6px 0 12px}
+/* end */
+.podium{display:flex;flex-direction:column;gap:8px}
+.pod{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:10px;background:var(--bg);font-weight:600}
+.pod .n{font:800 30px "Saira Condensed",sans-serif;width:36px}
+.pod .pt{margin-left:auto;font:800 30px "Saira Condensed",sans-serif}
+.pod.first{background:var(--y);color:#fff}
+.score{font:800 clamp(64px,10vw,120px)/1 "Saira Condensed",sans-serif;color:var(--y)}
+textarea{width:100%;min-height:46vh;font:14px/1.5 ui-monospace,Consolas,monospace;resize:vertical}
+pre{background:var(--bg);padding:12px;border-radius:8px;overflow-x:auto;font-size:13px;margin:0;white-space:pre-wrap}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}.wheelbox{max-width:min(100%,560px)}}
+@media(max-width:600px){.qwrap{grid-template-columns:minmax(0,1fr)}.andon{flex-direction:row;justify-content:center}.tower{flex-direction:row}.pole,.base{display:none}.opts{grid-template-columns:minmax(0,1fr)}.opt{min-height:60px}}
+@media(prefers-reduced-motion:reduce){.lamp.blink{animation:none}.banner{transition:none}}
+</style>
+</head>
+<body>
+<div class="hz"></div>
+<header class="top">
+ <div class="brand"><img id="logoImg" alt="Logo" hidden><div><h1>Ruleta de la Calidad</h1><div class="sub" id="subTxt">Feria de Calidad · Ingeniería de Manufactura</div></div></div>
+ <div class="tools">
+  <button class="btn" id="bNew">Nuevo juego</button>
+  <button class="btn" id="bEdit">Preguntas</button>
+  <button class="btn" id="bRank">Ranking</button>
+  <button class="btn" id="bMute">Sonido: sí</button>
+  <button class="btn" id="bFull">Pantalla completa</button>
+ </div>
+</header>
+<main class="stage">
+ <section class="wheelbox" id="wbox">
+  <div class="pin"></div>
+  <canvas id="wheel"></canvas>
+  <button class="hub" id="hub" aria-label="Girar ruleta">GIRAR</button>
+  <div class="banner" id="banner"></div>
+ </section>
+ <aside class="side">
+  <div class="turn"><small id="tSmall">Turno de</small><div class="cond" id="tBig">—</div></div>
+  <div class="board" id="board"></div>
+  <button class="btn pri big" id="bSpin">Girar ruleta</button>
+  <div class="note">Atajos: <b>Espacio</b> gira · <b>1–4</b> o <b>A–D</b> responden · <b>Enter</b> continúa.</div>
+ </aside>
+</main>
+
+<!-- Configuración -->
+<div class="ov" id="ovSetup"><div class="card"><div class="hz"></div><div class="cbody">
+ <h2>Configurar juego</h2>
+ <div class="tabs"><button id="tabTeams" class="on">Por equipos</button><button id="tabSolo">Reto rápido (stand)</button></div>
+ <div id="setTeams">
+  <label>Número de equipos</label>
+  <div class="pills" id="nTeams" style="margin:6px 0 14px"></div>
+  <div class="grid2" id="teamNames"></div>
+  <div class="grid2" style="margin-top:14px">
+   <label>Rondas por equipo<select id="selRounds"><option>3</option><option selected>5</option><option>8</option><option>10</option></select></label>
+   <label>Segundos por pregunta<select id="selTimeT"><option>10</option><option>15</option><option selected>20</option><option>30</option><option>45</option><option>60</option></select></label>
+  </div>
+ </div>
+ <div id="setSolo" hidden>
+  <div class="grid2">
+   <label>Nombre o número de empleado<input type="text" id="soloName" maxlength="28" placeholder="Ej. Ana · Línea 3"></label>
+   <label>Preguntas<select id="soloN"><option>5</option><option>8</option><option>10</option></select></label>
+   <label>Segundos por pregunta<select id="selTimeS"><option>10</option><option selected>15</option><option>20</option><option>30</option></select></label>
+  </div>
+  <p class="note">Ideal para el stand: cada visitante gira 5 veces, gana 100 pts por acierto + bono por rapidez y entra al ranking del día.</p>
+ </div>
+ <div class="grid2">
+  <label>Nombre del evento<input type="text" id="evName" maxlength="60"></label>
+  <label>Logo (PNG o JPG)<span class="pills"><button type="button" id="bLogo">Cargar logo</button><button type="button" id="bNoLogo">Quitar</button></span><input type="file" id="fLogo" accept="image/*" hidden></label>
+ </div>
+ <label class="check"><input type="checkbox" id="chkSpecial" checked> Casillas especiales en la ruleta: <b>DOBLE ×2</b> y <b>PIERDE TURNO</b></label>
+ <div class="acts"><button class="btn" id="bCancelSetup">Cancelar</button><button class="btn pri" id="bStart">Comenzar</button></div>
+</div></div></div>
+
+<!-- Pregunta -->
+<div class="ov" id="ovQ"><div class="card qcard"><div class="hz"></div><div class="qwrap">
+ <div class="andon">
+  <div class="tower"><div class="lamp r" id="lR"></div><div class="lamp a" id="lA"></div><div class="lamp g" id="lG"></div></div>
+  <div class="pole"></div><div class="base"></div>
+  <div class="secs" id="secs">30</div>
+ </div>
+ <div>
+  <div class="qhead" id="qhead"></div>
+  <div class="qtxt" id="qtxt"></div>
+  <div class="bar"><i id="qbar"></i></div>
+  <div class="opts" id="opts"></div>
+  <div class="res" id="res"></div>
+  <div class="qfoot" id="qfoot">
+   <button class="btn dark" id="b5050">Comodín 50/50</button>
+   <button class="btn" id="bStop">Tiempo fuera / sin respuesta</button>
+  </div>
+ </div>
+</div></div></div>
+
+<!-- Final -->
+<div class="ov" id="ovEnd"><div class="card"><div class="hz"></div><div class="cbody" id="endBody"></div></div></div>
+
+<!-- Editor -->
+<div class="ov" id="ovEdit"><div class="card" style="width:min(100%,980px)"><div class="hz"></div><div class="cbody">
+ <h2>Temas y preguntas</h2>
+ <p style="margin:0">Una línea por pregunta. <b>#</b> inicia un tema, las opciones van separadas con <b>|</b>, la correcta lleva <b>*</b> y la explicación opcional lleva <b>&gt;</b>. Las opciones se revuelven solas en pantalla.</p>
+ <pre># 5S
+¿Qué significa Seiri? | *Clasificar | Ordenar | Limpiar | Estandarizar | &gt; Separar lo necesario de lo innecesario.
+¿El AMEF es un documento vivo? | *Verdadero | Falso</pre>
+ <textarea id="txt" spellcheck="false"></textarea>
+ <div class="note" id="editMsg"></div>
+ <div class="acts">
+  <button class="btn" id="bSample">Restaurar ejemplo</button>
+  <button class="btn" id="bCopy">Copiar texto</button>
+  <button class="btn" id="bCloseEdit">Cerrar</button>
+  <button class="btn pri" id="bSave">Guardar y usar</button>
+ </div>
+</div></div></div>
+
+<!-- Ranking -->
+<div class="ov" id="ovRank"><div class="card"><div class="hz"></div><div class="cbody">
+ <h2>Ranking del reto rápido</h2>
+ <div class="podium" id="rankList"></div>
+ <div class="acts"><button class="btn" id="bClearRank">Borrar ranking</button><button class="btn pri" id="bCloseRank">Cerrar</button></div>
+</div></div></div>
+
+<canvas id="fx"></canvas>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const SAMPLE=`# 5S
+¿Qué significa "Seiri"? | *Clasificar: quitar lo que no se necesita | Limpiar | Pintar el piso | Hacer inventario
+Al terminar el turno, ¿dónde deben quedar las herramientas? | *En su lugar marcado (tablero de sombras) | En el piso junto a la máquina | En el locker personal | Donde se puedan encontrar
+La tarjeta roja de 5S se le pone a... | *Cosas que no se necesitan en el área | Piezas buenas | Herramientas nuevas | Documentos importantes
+Cuando limpias tu máquina y encuentras una fuga de aceite, ¿qué haces? | *Avisar a tu líder o a Mantenimiento | Limpiarla y no decir nada | Ponerle cartón | Esperar a que alguien la vea | > En 5S, limpiar también es inspeccionar.
+"Shitsuke" (Disciplina) significa... | *Mantener las 5S todos los días como hábito | Hacer 5S solo cuando hay auditoría | Limpiar una vez al mes | Que el líder lo haga
+¿Para qué sirven las líneas pintadas en el piso? | *Para marcar pasillos, áreas y lugares de material | Para decorar | Para que el piso no se ensucie | Para medir piezas
+# Calidad en mi estación
+Si encuentras una pieza con defecto, ¿qué haces primero? | *Separarla, identificarla y avisar a tu líder | Regresarla a la línea | Tirarla a la basura sin avisar | Arreglarla tú sin decir nada
+El material con etiqueta roja significa... | *Rechazado: no se usa hasta que Calidad decida | Listo para embarcar | Material urgente | Material nuevo
+¿Para qué sirve jalar el Andon? | *Para pedir ayuda cuando hay un problema | Para avisar la hora de comida | Para que la línea vaya más rápido | Para apagar la máquina de otro
+La regla de oro dice: no recibir, no hacer y no ___ defectos | *pasar | contar | medir | reportar
+¿Cuándo se valida la primera pieza? | *Al inicio del turno y después de un cambio de modelo o ajuste | Una vez al mes | Solo cuando hay auditoría | Nunca, si la máquina está bien
+¿Quién es responsable de la calidad? | *Todos, empezando por cada operador | Solo el departamento de Calidad | Solo el inspector final | Solo el cliente
+El siguiente proceso después de tu estación es tu... | *Cliente | Competencia | Proveedor | Supervisor | > Entrégale siempre piezas buenas a tu cliente interno.
+# Poka-Yoke
+"Poka-Yoke" significa... | *A prueba de errores | Trabajo rápido | Limpieza profunda | Mejora de costos
+¿Cuál es un ejemplo de Poka-Yoke? | *Un sensor que no deja arrancar si falta una pieza | Una junta de arranque de turno | Un cartel con la misión | Un buen desayuno
+Si un Poka-Yoke está fallando, ¿qué haces? | *Detener y avisar de inmediato; nunca brincarlo | Ponerle cinta para que no moleste | Seguir produciendo con cuidado | Desconectarlo
+La pieza patrón (pieza roja o "conejo") sirve para... | *Comprobar que el Poka-Yoke sí detecta el error | Enviarla al cliente | Practicar soldadura | Reemplazar una pieza buena
+¿Un conector que solo entra en una posición es un Poka-Yoke? | *Sí | No
+¿Cuándo se verifica el Poka-Yoke? | *Al inicio del turno, como dice tu hoja de verificación | Solo si falla | Cuando lo pide el cliente | Una vez al año
+# Herramientas de calidad
+La gráfica de barras ordenada de mayor a menor que muestra los defectos más frecuentes es... | *Pareto | Ishikawa | Calendario | Organigrama
+El diagrama de espina de pescado (Ishikawa) sirve para... | *Encontrar las posibles causas de un problema | Medir piezas | Programar vacaciones | Contar inventario
+Los "5 porqués" consisten en... | *Preguntar "¿por qué?" varias veces hasta llegar a la causa raíz | Hacer 5 preguntas al cliente | Revisar 5 piezas | Trabajar 5 días
+¿Cuál NO es una de las 6M de Ishikawa? | *Mercado | Mano de obra | Máquina | Material | > Las 6M: mano de obra, máquina, método, material, medición y medio ambiente.
+En la hoja de verificación, cada defecto se registra... | *Con una marca en el momento en que lo encuentras | Al final de la semana | De memoria | Solo si es grave
+Si en una gráfica de control un punto sale de los límites, ¿qué haces? | *Avisar a tu líder: el proceso tuvo un cambio | Borrarlo | Ignorarlo | Seguir igual
+# Medición
+Antes de usar un instrumento de medición, ¿qué revisas? | *Que tenga su etiqueta de calibración vigente | Su color | Su marca | Su precio
+¿Qué mide un torquímetro? | *La fuerza de apriete (torque) | La longitud | La temperatura | El peso
+En un calibrador pasa / no pasa, si el lado "NO PASA" entra en la pieza... | *La pieza está fuera de medida | La pieza está buena | El calibrador está roto seguro | No importa
+Si se te cae un instrumento de medición, ¿qué haces? | *Apartarlo y avisar para que lo revisen | Seguir usándolo | Guardarlo sin decir nada | Golpearlo para acomodarlo
+El vernier (pie de rey) sirve para medir... | *Diámetros, largos y profundidades | Torque | Dureza | Presión de aire
+Antes de medir con el vernier o micrómetro hay que... | *Limpiarlo y verificar que marque cero | Calentarlo | Mojarlo | Pintarlo
+# Mi hoja de trabajo
+¿Dónde encuentras los pasos correctos de tu operación? | *En la hoja de instrucción de trabajo de tu estación | En el celular | Preguntando a quien sea | En la memoria nada más
+Si tu hoja de instrucción no coincide con lo que haces, ¿qué haces? | *Detente y avisa a tu líder | Sigues como siempre | Corriges la hoja tú mismo | La quitas
+Un símbolo de característica especial en la hoja indica... | *Algo crítico para la seguridad o función que requiere especial cuidado | Una decoración | Que se puede saltar | Que es opcional
+¿Cuándo se llena el registro de verificación? | *En el momento en que haces la revisión | Al final de la semana | Cuando te acuerdes | Antes de la auditoría
+Si tu hoja de instrucción está rota o no se lee, ¿qué haces? | *Avisar a tu líder para que la reemplacen | Trabajar de memoria | Pedirla prestada a otra línea | No pasa nada
+¿Puedes cambiar la forma de hacer una operación sin autorización? | *No, todo cambio se autoriza y documenta | Sí, si es más rápido | Sí, si nadie se da cuenta | Solo en el tercer turno
+# Ejes traseros
+¿Para qué sirve el diferencial? | *Para que las ruedas giren a distinta velocidad en las curvas | Para frenar | Para dar dirección | Para enfriar el aceite
+En el diferencial, ¿qué engrane recibe el giro de la barra cardán? | *El piñón | La corona | El tambor | La flecha
+La prueba de fuga en el eje sirve para asegurar que... | *No se salga el aceite | El eje pese lo correcto | La pintura esté bien | El eje sea más rápido
+Si la herramienta de apriete no da la señal de torque correcto, ¿qué haces? | *No pasas la pieza y avisas a tu líder | Le das otro apretón a mano | La pasas y la revisan después | La marcas como buena
+La marca de pintura en un tornillo ya apretado indica... | *Que ya se dio el torque correcto | Que es decoración | Que el tornillo es nuevo | Que se debe quitar
+Un ruido raro en la prueba de ruido del eje puede indicar... | *Mal contacto entre engranes o rodamientos dañados | Pintura mal aplicada | Etiqueta chueca | Exceso de limpieza
+¿Qué pasa si un diferencial sale con poco aceite? | *Los engranes y rodamientos se calientan y se desgastan | Funciona mejor | Pesa menos y es mejor | Nada
+# Ejes delanteros
+En un vehículo 4x4, el eje delantero da tracción y además permite... | *Que las ruedas giren para la dirección | Que el motor arranque | Que cambie de velocidad | Que el radio funcione
+¿Qué hace la junta homocinética? | *Pasa el giro a la rueda aunque esté girada o con ángulo | Frena la rueda | Mide la velocidad | Sostiene la llanta
+Si la bota (guardapolvo) de la junta homocinética está rota, ¿qué pasa? | *Se sale la grasa y entra suciedad: es pieza no conforme | No pasa nada | Se ve mejor | Gira más rápido
+El nudillo o muñón (knuckle) es la pieza que... | *Sostiene la rueda y gira para dar dirección | Guarda el aceite | Une la cardán con la transmisión | Mide el torque
+¿Por qué se revisa que la pieza sea del lado izquierdo o derecho? | *Para no instalarla del lado equivocado | Por estética | Por el color | No es necesario
+La rótula sirve para... | *Unir la suspensión con el nudillo y permitir su movimiento | Sellar el diferencial | Cambiar la velocidad | Lubricar el eje
+# Barras cardán
+¿Para qué sirve la barra cardán? | *Para llevar el giro de la transmisión al eje | Para sostener la carrocería | Para dar dirección | Para enfriar el motor
+¿Para qué sirve la cruceta (junta universal)? | *Para pasar el giro aunque haya ángulo | Para frenar | Para sellar el aceite | Para medir la velocidad
+Las pesas soldadas en el tubo de la cardán sirven para... | *Balancearla y evitar vibraciones | Hacerla más pesada | Decorarla | Identificar el modelo
+Las marcas de alineación (fase) en la cardán sirven para... | *Ensamblar las partes en la posición correcta y evitar vibración | Saber el precio | Identificar al operador | Nada
+Si un tubo de cardán tiene un golpe o abolladura, ¿qué haces? | *Separarlo, identificarlo y avisar: puede causar vibración | Enderezarlo a martillazos | Pasarlo, nadie lo verá | Pintarlo encima
+La grasera de la cruceta sirve para... | *Lubricar la cruceta | Balancear la cardán | Medir el torque | Sujetar la etiqueta
+La parte estriada que se desliza en la cardán sirve para... | *Permitir que cambie de largo cuando se mueve la suspensión | Frenar | Pegar las piezas | Medir la longitud`;
+
+function parse(txt){const topics=[];let cur=null,bad=0;
+ for(let line of txt.split(/\r?\n/)){line=line.trim();if(!line||line.startsWith('//'))continue;
+  if(line.startsWith('#')){cur={name:line.replace(/^#+/,'').trim()||'Tema',qs:[]};topics.push(cur);continue}
+  if(!cur){bad++;continue}
+  const parts=line.split('|').map(s=>s.trim()).filter(Boolean);const q=parts.shift();let exp='',ok=-1;const opts=[];
+  for(const p of parts){if(p.startsWith('>')){exp=p.slice(1).trim();continue}if(p.startsWith('*')){ok=opts.length;opts.push(p.slice(1).trim())}else opts.push(p)}
+  if(q&&opts.length>=2&&opts.length<=4&&ok>=0)cur.qs.push({q,opts,ok,exp});else bad++}
+ return{topics:topics.filter(t=>t.qs.length),bad}}
+
+let QTXT=store.get('rq_text3',SAMPLE);
+let TOPICS=parse(QTXT).topics;if(TOPICS.length<2){QTXT=SAMPLE;TOPICS=parse(SAMPLE).topics}
+
+/* audio */
+let AC=null,muted=store.get('rq_mute',false);
+function tone(f,d=.08,type='square',v=.06,when=0){if(muted)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime+when,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+const sfx={tick:()=>tone(1500,.025,'square',.035),good:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.2,'triangle',.09,i*.09)),bad:()=>{tone(220,.3,'sawtooth',.07);tone(150,.45,'sawtooth',.06,.15)},beep:()=>tone(880,.09,'square',.05),buzz:()=>tone(100,.8,'sawtooth',.09),fan:()=>[392,523,659,784,1047,1319].forEach((f,i)=>tone(f,.25,'triangle',.07,i*.07))};
+
+/* state */
+const DEF_NAMES=['Ensamble','Estampado','Soldadura','Pintura','Mantenimiento','Calidad'];
+let S={mode:'teams',teams:[],turn:0,round:1,rounds:5,time:30,specials:true,solo:null,used:{},spinning:false,started:false};
+let segs=[],rot=0;
+
+function buildSegs(){
+ const cols=[['#1c85c7','#fff'],['#0b0d0f','#fff'],['#f4f6f8','#0b0d0f'],['#0f4f7a','#fff'],['#8fd0f5','#0b0d0f'],['#4a535b','#fff'],['#c3ccd3','#0b0d0f'],['#0a3554','#fff']];
+ segs=TOPICS.map((t,i)=>({label:t.name,type:'topic',t,bg:cols[i%cols.length][0],fg:cols[i%cols.length][1]}));
+ if(segs.length>1&&segs.length%cols.length===1){segs[segs.length-1].bg=cols[2][0];segs[segs.length-1].fg=cols[2][1]}
+ if(S.specials){const h=Math.ceil(segs.length/2);segs.splice(h,0,{label:'DOBLE ×2',type:'double',bg:'#1a9e52',fg:'#fff'});segs.push({label:'PIERDE TURNO',type:'lose',bg:'#c62828',fg:'#fff'})}
+ drawWheel()}
+
+/* wheel */
+const cv=$('#wheel');
+function drawWheel(){
+ const r=cv.getBoundingClientRect(),dpr=window.devicePixelRatio||1,W=Math.max(50,r.width);
+ cv.width=W*dpr;cv.height=W*dpr;const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);
+ const cx=W/2,R=W/2-4,rim=Math.max(10,W*.04),inner=R-rim,n=segs.length,arc=Math.PI*2/n;
+ c.clearRect(0,0,W,W);
+ c.beginPath();c.arc(cx,cx,R,0,Math.PI*2);c.fillStyle='#0b0d0f';c.fill();
+ for(let b=0;b<24;b++){const a=b/24*Math.PI*2;c.beginPath();c.arc(cx+Math.cos(a)*(R-rim/2),cx+Math.sin(a)*(R-rim/2),Math.max(2.5,rim*.18),0,Math.PI*2);c.fillStyle='#9aa4ad';c.fill()}
+ const fs=Math.max(11,Math.min(W*.038,28));
+ for(let i=0;i<n;i++){const s=segs[i],a0=-Math.PI/2+rot+i*arc,a1=a0+arc;
+  c.beginPath();c.moveTo(cx,cx);c.arc(cx,cx,inner,a0,a1);c.closePath();c.fillStyle=s.bg;c.fill();
+  c.strokeStyle='rgba(0,0,0,.35)';c.lineWidth=2;c.stroke();
+  c.save();c.translate(cx,cx);c.rotate(a0+arc/2);c.fillStyle=s.fg;c.textAlign='right';c.textBaseline='middle';
+  c.font=`800 ${fs}px "Saira Condensed",sans-serif`;
+  const maxW=inner*.62;let lines=[s.label];
+  if(c.measureText(s.label).width>maxW&&s.label.includes(' ')){const w=s.label.split(' ');let best=1,bd=1e9;for(let k=1;k<w.length;k++){const d=Math.abs(w.slice(0,k).join(' ').length-w.slice(k).join(' ').length);if(d<bd){bd=d;best=k}}lines=[w.slice(0,best).join(' '),w.slice(best).join(' ')]}
+  const lh=fs*1.0,off=-(lines.length-1)*lh/2;
+  lines.forEach((l,k)=>{let f=fs;c.font=`800 ${f}px "Saira Condensed",sans-serif`;while(c.measureText(l).width>maxW&&f>9){f--;c.font=`800 ${f}px "Saira Condensed",sans-serif`}c.fillText(l,inner-14,off+k*lh)});
+  c.restore()}
+ const g=c.createRadialGradient(cx,cx,inner*.2,cx,cx,inner);g.addColorStop(0,'rgba(255,255,255,.12)');g.addColorStop(1,'rgba(0,0,0,.12)');
+ c.beginPath();c.arc(cx,cx,inner,0,Math.PI*2);c.fillStyle=g;c.fill()}
+const roW=new ResizeObserver(drawWheel);roW.observe(cv);
+if(document.fonts)document.fonts.ready.then(drawWheel);
+
+const idxAt=r=>{const n=segs.length,arc=Math.PI*2/n;return Math.floor((((-r)%(Math.PI*2))+Math.PI*2)%(Math.PI*2)/arc)%n};
+
+function spin(){
+ if(S.spinning||!S.started||anyOpen())return;
+ S.spinning=true;$('#hub').disabled=true;$('#bSpin').disabled=true;
+ const start=rot,extra=Math.PI*2*(5+Math.random()*2)+Math.random()*Math.PI*2,dur=reduce?1800:4800,t0=performance.now();let last=idxAt(rot);
+ const step=now=>{const p=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-p,4);rot=start+extra*e;drawWheel();const k=idxAt(rot);if(k!==last){last=k;sfx.tick()}
+  if(p<1)requestAnimationFrame(step);else{S.spinning=false;rot%=Math.PI*2;landed(segs[idxAt(rot)])}};
+ requestAnimationFrame(step)}
+
+function banner(txt,red,ms=1500){const b=$('#banner');b.textContent=txt;b.classList.toggle('red',!!red);b.classList.add('show');return new Promise(r=>setTimeout(()=>{b.classList.remove('show');r()},ms))}
+
+async function landed(s){
+ if(s.type==='lose'){sfx.buzz();await banner('¡PIERDE TURNO!',true,1700);nextTurn();return}
+ if(s.type==='double'){sfx.fan();await banner('¡DOBLE PUNTOS!',false,1400);const t=TOPICS[Math.floor(Math.random()*TOPICS.length)];ask(t,2);return}
+ await banner(s.label,false,900);ask(s.t,1)}
+
+/* question */
+let Q=null,timer=null;
+function pickQ(t){const used=S.used[t.name]||(S.used[t.name]=[]);if(used.length>=t.qs.length)used.length=0;const av=t.qs.map((_,i)=>i).filter(i=>!used.includes(i));const i=av[Math.floor(Math.random()*av.length)];used.push(i);return t.qs[i]}
+function who(){return S.mode==='teams'?S.teams[S.turn]:S.solo}
+function ask(t,mult){
+ const q=pickQ(t);Q={q,t,mult,order:shuffle(q.opts.map((_,i)=>i)),done:false,left:S.time,end:Date.now()+S.time*1000,lastBeep:99};
+ const p=who();
+ $('#qhead').innerHTML=`<span class="tag">${esc(t.name)}</span>${mult>1?'<span class="tag x2">DOBLE ×2</span>':''}<span class="note">${esc(p.name)} · ${100*mult} pts</span>`;
+ $('#qtxt').textContent=q.q;
+ $('#opts').innerHTML=Q.order.map((oi,k)=>`<button class="opt" data-k="${k}"><b>${'ABCD'[k]}</b><span>${esc(q.opts[oi])}</span></button>`).join('');
+ $('#res').className='res';$('#res').innerHTML='';$('#qfoot').hidden=false;
+ const f=$('#b5050');f.disabled=!p.fifty||q.opts.length<3;f.textContent=p.fifty?'Comodín 50/50':'50/50 ya usado';
+ open('#ovQ');tickTimer();clearInterval(timer);timer=setInterval(tickTimer,100)}
+function tickTimer(){
+ if(!Q||Q.done)return;const ms=Math.max(0,Q.end-Date.now()),sec=Math.ceil(ms/1000),p=ms/(S.time*1000);Q.left=ms/1000;
+ $('#secs').textContent=sec;$('#qbar').style.width=(p*100)+'%';$('#qbar').style.background=p>.5?'var(--ok)':p>.2?'var(--y)':'var(--bad)';
+ $('#lG').classList.toggle('on',p>.5);$('#lA').classList.toggle('on',p<=.5&&p>.2);$('#lR').classList.toggle('on',p<=.2);$('#lR').classList.toggle('blink',p<=.2&&p>0);
+ if(sec<=5&&sec>0&&sec<Q.lastBeep){Q.lastBeep=sec;sfx.beep()}
+ if(ms<=0)resolve(-1)}
+function resolve(k){
+ if(!Q||Q.done)return;Q.done=true;clearInterval(timer);$('#lR').classList.remove('blink');
+ const q=Q.q,okK=Q.order.indexOf(q.ok),right=k===okK,p=who();
+ document.querySelectorAll('.opt').forEach((b,i)=>{b.disabled=true;if(i===okK)b.classList.add('ok');else if(i===k)b.classList.add('no')});
+ let pts=0;
+ if(right){pts=100*Q.mult;if(S.mode==='solo')pts+=Math.round(Q.left*5);p.score+=pts;if(S.mode==='solo')p.correct++;sfx.good();confetti()}
+ else (k<0?sfx.buzz:sfx.bad)();
+ $('#qfoot').hidden=true;
+ const exp=q.exp?`<p>${esc(q.exp)}</p>`:'';
+ let html=right?`<h3>¡Correcto! +${pts} pts</h3>${exp}`:`<h3>${k<0?'¡Tiempo!':'Incorrecto'}</h3><p>Respuesta: <b>${esc(q.opts[q.ok])}</b></p>${exp}`;
+ if(!right&&S.mode==='teams'&&S.teams.length>1){const half=50*Q.mult;html+=`<p class="note">Rebote: ¿otro equipo la contestó bien? Gana ${half} pts.</p><div class="pills" style="margin-bottom:12px">${S.teams.map((t,i)=>i===S.turn?'':`<button data-reb="${i}">${esc(t.name)}</button>`).join('')}</div>`}
+ html+=`<button class="btn pri" id="bNext">Continuar ▸</button>`;
+ const r=$('#res');r.innerHTML=html;r.className='res show'+(right?'':' bad');renderBoard();
+ $('#bNext').focus()}
+$('#opts').addEventListener('click',e=>{const b=e.target.closest('.opt');if(b&&!b.disabled)resolve(+b.dataset.k)});
+$('#res').addEventListener('click',e=>{
+ const rb=e.target.closest('[data-reb]');
+ if(rb&&!rb.disabled){const t=S.teams[+rb.dataset.reb];t.score+=50*Q.mult;sfx.good();confetti();document.querySelectorAll('[data-reb]').forEach(b=>{b.disabled=true;if(b===rb)b.classList.add('on')});renderBoard()}
+ if(e.target.id==='bNext'){close('#ovQ');Q=null;nextTurn()}});
+$('#b5050').addEventListener('click',()=>{if(!Q||Q.done)return;const p=who();if(!p.fifty)return;p.fifty=false;
+ const okK=Q.order.indexOf(Q.q.ok),wrong=shuffle(Q.order.map((_,i)=>i).filter(i=>i!==okK)),hide=wrong.slice(0,Math.max(1,wrong.length-1));
+ document.querySelectorAll('.opt').forEach((b,i)=>{if(hide.includes(i)){b.classList.add('gone');b.disabled=true}});
+ $('#b5050').disabled=true;$('#b5050').textContent='50/50 ya usado';renderBoard()});
+$('#bStop').addEventListener('click',()=>resolve(-1));
+
+function nextTurn(){
+ if(S.mode==='teams'){S.turn++;if(S.turn>=S.teams.length){S.turn=0;S.round++}if(S.round>S.rounds){finish();return}}
+ else{S.solo.q++;if(S.solo.q>=S.solo.total){finish();return}}
+ $('#hub').disabled=false;$('#bSpin').disabled=false;renderBoard()}
+
+/* board */
+function rankGet(){return store.get('rq_rank',[])}
+function renderBoard(){
+ const b=$('#board');
+ if(!S.started){$('#tSmall').textContent='Listo para jugar';$('#tBig').textContent='Configura el juego';b.innerHTML=`<h3>Tablero</h3><div class="row"><span class="nm">Toca “Nuevo juego”</span></div>`;return}
+ if(S.mode==='teams'){
+  $('#tSmall').textContent=`Ronda ${Math.min(S.round,S.rounds)} de ${S.rounds} · turno de`;$('#tBig').textContent=S.teams[S.turn].name;
+  b.innerHTML=`<h3><span>Tablero de líneas</span><span class="note">pts</span></h3>`+S.teams.map((t,i)=>`<div class="row${i===S.turn?' cur':''}"><span class="nm">${esc(t.name)}</span><span class="chip${t.fifty?'':' off'}">50/50</span><span class="pt">${t.score}</span></div>`).join('')}
+ else{const s=S.solo;$('#tSmall').textContent=`Reto rápido · pregunta ${Math.min(s.q+1,s.total)} de ${s.total}`;$('#tBig').textContent=s.name;
+  const top=rankGet().slice(0,5);
+  b.innerHTML=`<h3><span>Puntaje actual</span><span class="pt cond" style="font-size:28px">${s.score}</span></h3><div class="row"><span class="nm">Aciertos</span><span class="chip${s.fifty?'':' off'}">50/50</span><span class="pt">${s.correct}/${s.total}</span></div><h3 style="border-top:2px solid var(--line)">Top 5 del día</h3>`+(top.length?top.map((r,i)=>`<div class="row"><span class="nm">${i+1}. ${esc(r.name)}</span><span class="pt">${r.score}</span></div>`).join(''):'<div class="row"><span class="nm note">Aún sin registros</span></div>')}}
+
+/* finish */
+function finish(){
+ S.started=false;$('#hub').disabled=true;$('#bSpin').disabled=true;sfx.fan();confetti();
+ let h='';
+ if(S.mode==='teams'){const sorted=S.teams.slice().sort((a,b)=>b.score-a.score);
+  h=`<h2>¡${esc(sorted[0].name)} gana la feria!</h2><div class="podium">${sorted.map((t,i)=>`<div class="pod${i===0?' first':''}"><span class="n">${i+1}</span><span>${esc(t.name)}</span><span class="pt">${t.score}</span></div>`).join('')}</div>`}
+ else{const s=S.solo,r=s.correct/s.total;
+  const msg=r===1?'¡Cero defectos! Nivel Six Sigma.':r>=.8?'Proceso capaz: Cpk ≥ 1.33.':r>=.5?'Proceso bajo control, pero hay oportunidad de mejora.':'Defecto detectado: ¡a abrir un 8D!';
+  const rk=rankGet();rk.push({name:s.name,score:s.score,ts:Date.now()});rk.sort((a,b)=>b.score-a.score);store.set('rq_rank',rk.slice(0,50));
+  const pos=rk.findIndex(x=>x.name===s.name&&x.score===s.score)+1;
+  h=`<h2>${esc(s.name)}</h2><div class="score">${s.score}</div><p style="font-size:20px;margin:0"><b>${s.correct} de ${s.total}</b> correctas · ${esc(msg)}</p><p class="note" style="margin:0">Lugar #${pos} en el ranking del día.</p>`}
+ h+=`<div class="acts"><button class="btn" id="bEndRank">Ver ranking</button><button class="btn pri" id="bAgain">${S.mode==='solo'?'Siguiente visitante':'Jugar otra vez'}</button></div>`;
+ $('#endBody').innerHTML=h;open('#ovEnd');renderBoard()}
+$('#endBody').addEventListener('click',e=>{if(e.target.id==='bAgain'){close('#ovEnd');openSetup(true)}if(e.target.id==='bEndRank'){close('#ovEnd');openRank()}});
+
+/* setup */
+let nT=store.get('rq_nteams',4),names=store.get('rq_names',DEF_NAMES.slice());
+function renderSetup(){
+ $('#nTeams').innerHTML=[2,3,4,5,6].map(n=>`<button data-n="${n}" class="${n===nT?'on':''}">${n}</button>`).join('');
+ const keep=[...document.querySelectorAll('#teamNames input')].map(i=>i.value);keep.forEach((v,i)=>names[i]=v);
+ $('#teamNames').innerHTML=Array.from({length:nT},(_,i)=>`<label>Equipo ${i+1}<input type="text" maxlength="24" value="${esc(names[i]||DEF_NAMES[i])}"></label>`).join('')}
+$('#nTeams').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b){nT=+b.dataset.n;renderSetup()}});
+function setTab(m){S.mode=m;$('#tabTeams').classList.toggle('on',m==='teams');$('#tabSolo').classList.toggle('on',m==='solo');$('#setTeams').hidden=m!=='teams';$('#setSolo').hidden=m!=='solo'}
+$('#tabTeams').onclick=()=>setTab('teams');$('#tabSolo').onclick=()=>{setTab('solo');setTimeout(()=>$('#soloName').focus(),50)};
+function openSetup(again){renderSetup();setTab(again?S.mode:S.mode);if(S.mode==='solo'){$('#soloName').value=''}open('#ovSetup');if(S.mode==='solo')setTimeout(()=>$('#soloName').focus(),50)}
+$('#bStart').onclick=()=>{
+ S.specials=$('#chkSpecial').checked;S.used={};S.turn=0;S.round=1;
+ if(S.mode==='teams'){const ns=[...document.querySelectorAll('#teamNames input')].map((i,k)=>i.value.trim()||DEF_NAMES[k]);names=ns.concat(names.slice(ns.length));store.set('rq_names',names);store.set('rq_nteams',nT);
+  S.teams=ns.map(n=>({name:n,score:0,fifty:true}));S.rounds=+$('#selRounds').value;S.time=+$('#selTimeT').value}
+ else{S.solo={name:$('#soloName').value.trim()||'Visitante',score:0,correct:0,q:0,total:+$('#soloN').value,fifty:true};S.time=+$('#selTimeS').value}
+ S.started=true;buildSegs();close('#ovSetup');$('#hub').disabled=false;$('#bSpin').disabled=false;renderBoard();$('#bSpin').focus()};
+$('#bCancelSetup').onclick=()=>close('#ovSetup');
+
+/* editor */
+function editStatus(){const r=parse($('#txt').value);const n=r.topics.reduce((a,t)=>a+t.qs.length,0);$('#editMsg').textContent=`${r.topics.length} temas · ${n} preguntas válidas`+(r.bad?` · ${r.bad} línea(s) ignoradas (revisa el * de la correcta y 2 a 4 opciones)`:'');return r}
+$('#bEdit').onclick=()=>{$('#txt').value=QTXT;editStatus();open('#ovEdit')};
+$('#txt').addEventListener('input',editStatus);
+$('#bSample').onclick=()=>{$('#txt').value=SAMPLE;editStatus()};
+$('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#txt').value);$('#editMsg').textContent='Texto copiado. Guárdalo en un archivo para respaldarlo.'}catch(e){$('#txt').select();$('#editMsg').textContent='Selecciona y copia con Ctrl+C.'}};
+$('#bSave').onclick=()=>{const r=editStatus();if(r.topics.length<2){$('#editMsg').textContent='Necesitas al menos 2 temas con preguntas válidas.';return}
+ QTXT=$('#txt').value;TOPICS=r.topics;store.set('rq_text3',QTXT);S.used={};buildSegs();$('#editMsg').textContent='Guardado. La ruleta ya usa tus temas.';setTimeout(()=>close('#ovEdit'),700)};
+$('#bCloseEdit').onclick=()=>close('#ovEdit');
+
+/* ranking */
+function openRank(){const rk=rankGet().slice(0,10);$('#rankList').innerHTML=rk.length?rk.map((r,i)=>`<div class="pod${i===0?' first':''}"><span class="n">${i+1}</span><span>${esc(r.name)}</span><span class="pt">${r.score}</span></div>`).join(''):'<p class="note">Aún no hay jugadores en el reto rápido.</p>';$('#bClearRank').textContent='Borrar ranking';open('#ovRank')}
+$('#bRank').onclick=openRank;$('#bCloseRank').onclick=()=>close('#ovRank');
+$('#bClearRank').onclick=e=>{const b=e.currentTarget;if(b.dataset.sure){store.set('rq_rank',[]);delete b.dataset.sure;openRank();renderBoard()}else{b.dataset.sure=1;b.textContent='¿Seguro? Toca otra vez'}};
+
+/* misc */
+function open(id){$(id).classList.add('open')}
+function close(id){$(id).classList.remove('open')}
+function anyOpen(){return!!document.querySelector('.ov.open')}
+$('#bNew').onclick=()=>openSetup(false);
+$('#hub').onclick=spin;$('#bSpin').onclick=spin;
+function setMute(){$('#bMute').textContent='Sonido: '+(muted?'no':'sí')}
+$('#bMute').onclick=()=>{muted=!muted;store.set('rq_mute',muted);setMute();if(!muted)sfx.beep()};
+$('#bFull').onclick=()=>{try{const d=document;if(d.fullscreenElement)d.exitFullscreen();else d.documentElement.requestFullscreen().catch(()=>{})}catch(e){}};
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('input,textarea,select'))return;
+ if($('#ovQ').classList.contains('open')&&Q){
+  if(!Q.done){const m={'1':0,'2':1,'3':2,'4':3,a:0,b:1,c:2,d:3}[e.key.toLowerCase()];if(m!=null){const btn=document.querySelectorAll('.opt')[m];if(btn&&!btn.disabled)resolve(m)}}
+  else if(e.key==='Enter'&&document.activeElement?.id!=='bNext'){$('#bNext')?.click()}
+  return}
+ if(e.code==='Space'&&!anyOpen()){e.preventDefault();spin()}});
+
+/* confetti */
+const fx=$('#fx');let parts=[],fxOn=false;
+function confetti(){if(reduce)return;const W=innerWidth,H=innerHeight;fx.width=W;fx.height=H;const cols=['#1c85c7','#0b0d0f','#5cb8ee','#ffffff','#c3ccd3','#0f4f7a'];
+ for(let i=0;i<140;i++)parts.push({x:W/2+(Math.random()-.5)*W*.3,y:H*.35,vx:(Math.random()-.5)*14,vy:-Math.random()*14-4,r:Math.random()*Math.PI,vr:(Math.random()-.5)*.3,s:6+Math.random()*8,c:cols[i%cols.length],life:0});
+ if(!fxOn){fxOn=true;requestAnimationFrame(fxLoop)}}
+function fxLoop(){const c=fx.getContext('2d');c.clearRect(0,0,fx.width,fx.height);
+ parts=parts.filter(p=>p.life<160&&p.y<fx.height+20);
+ for(const p of parts){p.life++;p.vy+=.35;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;c.save();c.translate(p.x,p.y);c.rotate(p.r);c.fillStyle=p.c;c.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);c.restore()}
+ if(parts.length)requestAnimationFrame(fxLoop);else{fxOn=false;c.clearRect(0,0,fx.width,fx.height)}}
+
+/* marca */
+let LOGO=store.get('rq_logo',''),EV=store.get('rq_ev','Feria de Calidad · Ingeniería de Manufactura');
+function applyBrand(){const li=$('#logoImg');li.hidden=!LOGO;if(LOGO)li.src=LOGO;$('#subTxt').textContent=EV;$('#evName').value=EV;
+ const h=$('#hub');h.classList.toggle('logo',!!LOGO);h.innerHTML=LOGO?'<img alt=""><span>GIRAR</span>':'GIRAR';if(LOGO)h.querySelector('img').src=LOGO}
+$('#evName').addEventListener('input',e=>{EV=e.target.value.trim()||'Feria de Calidad';store.set('rq_ev',EV);$('#subTxt').textContent=EV});
+$('#bLogo').onclick=()=>$('#fLogo').click();
+$('#bNoLogo').onclick=()=>{LOGO='';store.set('rq_logo','');applyBrand()};
+$('#fLogo').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,500/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);LOGO=c.toDataURL('image/png');store.set('rq_logo',LOGO);applyBrand()};im.src=rd.result};rd.readAsDataURL(f);e.target.value=''});
+applyBrand();
+
+/* init */
+setMute();buildSegs();renderBoard();$('#hub').disabled=true;$('#bSpin').disabled=true;openSetup(false);
+}
+</script>
+</body>
+</html>

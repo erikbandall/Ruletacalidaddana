@@ -63,6 +63,14 @@ También se puede hacer desde el panel web de Turso.
 
 **2. Conectar:** inicia sesión y en *Nuevo juego → Base de datos Turso* pega la URL y el token. Luego toca **Conectar y probar**. Las tablas se crean solas. La ruleta y el memorama pueden usar la misma base.
 
+**3. Guardar la conexión para cualquier computadora (recomendado):** la URL y el token se guardan en el navegador, y cada dirección o computadora nueva empieza sin ellos. Para no volver a pegarlos:
+
+1. Cambia la contraseña de administrador por una de al menos 8 caracteres.
+2. En el recuadro de Turso, en *Guardar la conexión en el repositorio (cifrada)*, escribe esa contraseña y toca **Generar conexión cifrada**.
+3. Copia el texto y pégalo como contenido completo de `conexion.json` en este repositorio. Al guardar, Vercel o GitHub Pages publican de nuevo.
+
+Desde ese momento, en cualquier computadora basta con iniciar sesión (`admin` y tu contraseña) para entrar y conectarse a Turso. El archivo está cifrado con AES-256 y solo se abre con la contraseña. Si `conexion.json` existe, la contraseña de fábrica deja de funcionar. Si cambias la contraseña, genera y guarda el archivo otra vez.
+
 **Qué se guarda**
 
 - `ajustes`: preguntas, nombre del evento y logo.

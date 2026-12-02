@@ -135,6 +135,9 @@ input[type=password]{font-size:16px;min-height:44px;padding:8px 12px;border-radi
 .tz{align-self:center;font-size:13px;font-weight:700;padding:6px 10px;border-radius:99px;border:2px solid var(--line);white-space:nowrap}
 .tz.on{border-color:var(--ok);color:var(--ok)}.tz.err{border-color:var(--bad);color:var(--bad)}
 .tzbox{border:2px solid var(--line);border-radius:10px;padding:10px 14px}.tzbox summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center;gap:6px}
+.sealbox{margin-top:14px;padding-top:12px;border-top:2px solid var(--line)}
+#sealOut{width:100%;min-height:110px;margin-top:10px;font:12px/1.4 ui-monospace,Consolas,monospace;padding:8px 10px;border-radius:8px;border:2px solid var(--line);background:var(--bg);resize:vertical}
+#sealLink[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -194,7 +197,15 @@ input[type=password]{font-size:16px;min-height:44px;padding:8px 12px;border-radi
  <details class="tzbox"><summary>Base de datos Turso <span id="tzSum" class="note"></span></summary>
  <div class="grid2" style="margin-top:12px"><label>URL de la base<input type="text" id="tzUrl" placeholder="libsql://mi-base-mi-org.turso.io" autocomplete="off" spellcheck="false"></label><label>Token<input type="password" id="tzTok" placeholder="Token de la base" autocomplete="off"></label></div>
  <div class="acts" style="justify-content:flex-start;margin-top:12px"><button type="button" class="btn pri" id="bTz">Conectar y probar</button><button type="button" class="btn" id="bTzOff">Desconectar</button></div>
- <div class="note" id="tzMsg" style="margin-top:8px"></div></details>
+ <div class="note" id="tzMsg" style="margin-top:8px"></div>
+ <div class="sealbox">
+  <b>Guardar la conexión en el repositorio (cifrada)</b>
+  <p class="note" style="margin:4px 0 10px">Así cualquier computadora se conecta sola al iniciar sesión. Se cifra con tu contraseña de administrador; sin ella no se puede leer.</p>
+  <div class="grid2"><label>Contraseña de administrador<input type="password" id="sealPass" autocomplete="off"></label><span style="align-self:end"><button type="button" class="btn pri" id="bSeal" style="width:100%">Generar conexión cifrada</button></span></div>
+  <textarea id="sealOut" readonly hidden spellcheck="false" aria-label="Conexión cifrada"></textarea>
+  <div class="acts" style="justify-content:flex-start;margin-top:8px"><button type="button" class="btn" id="bSealCopy" hidden>Copiar</button><a class="btn" id="sealLink" hidden href="https://github.com/erikbandall/ruletacalidaddana/edit/main/conexion.json" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Abrir conexion.json en GitHub</a></div>
+  <div class="note" id="sealMsg"></div>
+ </div></details>
  <div class="grid2"><label>Cambiar contraseña de administrador<input type="password" id="newPass" maxlength="40" autocomplete="new-password"></label><span style="align-self:end"><button type="button" class="btn" id="bPass" style="width:100%">Guardar contraseña</button></span></div>
  <div class="note" id="passMsg"></div>
  <label class="check"><input type="checkbox" id="chkSpecial" checked> Casillas especiales en la ruleta: <b>DOBLE ×2</b> y <b>PIERDE TURNO</b></label>
@@ -561,11 +572,11 @@ let fails=0,lockUntil=0;
 const isIn=()=>{try{return sessionStorage.getItem(KP+'_admin')==='1'}catch(e){return false}};
 function showLogin(){try{sessionStorage.removeItem(KP+'_admin')}catch(e){}document.querySelectorAll('.ov.open').forEach(o=>o.classList.remove('open'));
  const li=$('#logoLogin');li.hidden=!LOGO;if(LOGO)li.src=LOGO;$('#evLogin').textContent=EV;$('#lgUser').value='';$('#lgPass').value='';$('#lgMsg').textContent='';open('#ovLogin');setTimeout(()=>$('#lgUser').focus(),50)}
-$('#fLogin').addEventListener('submit',e=>{e.preventDefault();if(Date.now()<lockUntil){$('#lgMsg').textContent='Demasiados intentos. Espera unos segundos.';return}
- if($('#lgUser').value.trim().toLowerCase()==='admin'&&hp($('#lgPass').value)===store.get(KP+'_pass',PDEF)){fails=0;try{sessionStorage.setItem(KP+'_admin','1')}catch(e){}close('#ovLogin');cloudLog('login');openSetup(false);passHint()}
+$('#fLogin').addEventListener('submit',async e=>{e.preventDefault();if(Date.now()<lockUntil){$('#lgMsg').textContent='Demasiados intentos. Espera unos segundos.';return}
+ if(await checkLogin($('#lgUser').value,$('#lgPass').value)){fails=0;try{sessionStorage.setItem(KP+'_admin','1')}catch(e){}close('#ovLogin');cloudLog('login');openSetup(false);passHint()}
  else{fails++;if(fails>=5){fails=0;lockUntil=Date.now()+30000}$('#lgMsg').textContent='Usuario o contraseña incorrectos.';$('#lgPass').select()}});
 function passHint(){$('#passMsg').textContent=store.get(KP+'_pass',PDEF)===PDEF?'Estás usando la contraseña de fábrica (1234). Cámbiala antes de la feria.':''}
-$('#bPass').onclick=()=>{const v=$('#newPass').value;if(v.length<4){$('#passMsg').textContent='La contraseña debe tener al menos 4 caracteres.';return}store.set(KP+'_pass',hp(v));$('#newPass').value='';$('#passMsg').textContent='Contraseña actualizada.'};
+$('#bPass').onclick=()=>{const v=$('#newPass').value;if(v.length<4){$('#passMsg').textContent='La contraseña debe tener al menos 4 caracteres.';return}store.set(KP+'_pass',hp(v));$('#newPass').value='';$('#passMsg').textContent=BLOB?'Contraseña actualizada. Genera otra vez la conexión cifrada y actualiza conexion.json.':'Contraseña actualizada.'};
 $('#bOut').onclick=()=>{cloudLog('logout');clearInterval(timer);Q=null;S.started=false;$('#hub').disabled=true;$('#bSpin').disabled=true;renderBoard();showLogin()};
 
 const APP='ruleta';
@@ -614,6 +625,28 @@ async function tzQuery(sql,args){if(DB.st!=='on')return null;try{const[rows]=awa
 $('#tzUrl').value=DB.url;$('#tzTok').value=DB.tok;
 $('#bTz').onclick=async()=>{DB.url=$('#tzUrl').value.trim();DB.tok=$('#tzTok').value.trim();store.set('tz_url',DB.url);store.set('tz_tok',DB.tok);
  if(!DB.url||!DB.tok){$('#tzMsg').textContent='Escribe la URL y el token.';return}$('#tzMsg').textContent='Conectando…';$('#bTz').disabled=true;await tzConnect();$('#bTz').disabled=false};
+/* conexión cifrada (conexion.json en el repositorio) */
+const b64=u=>{let s='';new Uint8Array(u).forEach(c=>s+=String.fromCharCode(c));return btoa(s)},ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function kdf(pass,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function seal(obj,pass){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await kdf(pass,salt),new TextEncoder().encode(JSON.stringify(obj)));return{v:1,kdf:'PBKDF2-SHA256-250000',salt:b64(salt),iv:b64(iv),data:b64(ct)}}
+async function unseal(b,pass){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(b.iv)},await kdf(pass,ub64(b.salt)),ub64(b.data));return JSON.parse(new TextDecoder().decode(pt))}
+let BLOB=null;
+const blobReady=fetch('conexion.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.data&&j.iv&&j.salt)BLOB=j}).catch(()=>{});
+async function checkLogin(user,pass){
+ if(user.trim().toLowerCase()!=='admin')return false;
+ await blobReady;
+ let ok=!BLOB&&hp(pass)===store.get(KP+'_pass',PDEF);
+ if(BLOB&&window.crypto&&crypto.subtle){try{const c=await unseal(BLOB,pass);ok=true;store.set(KP+'_pass',hp(pass));
+  if(c.url&&c.tok&&(c.url!==DB.url||c.tok!==DB.tok)){DB.url=c.url;DB.tok=c.tok;store.set('tz_url',DB.url);store.set('tz_tok',DB.tok);$('#tzUrl').value=DB.url;$('#tzTok').value=DB.tok;tzConnect()}}catch(e){}}
+ return ok}
+$('#bSeal').onclick=async()=>{const m=$('#sealMsg'),p=$('#sealPass').value;
+ if(!(window.crypto&&crypto.subtle)){m.textContent='Este navegador no permite cifrar aquí. Abre la página desde su dirección https.';return}
+ if(!DB.url||!DB.tok||DB.st!=='on'){m.textContent='Primero conecta y prueba la base.';return}
+ if(hp(p)!==store.get(KP+'_pass',PDEF)){m.textContent='No coincide con la contraseña de administrador actual.';return}
+ if(hp(p)===PDEF||p.length<8){m.textContent='Primero cambia la contraseña de administrador por una de al menos 8 caracteres (más abajo), y úsala aquí.';return}
+ const blob=await seal({url:DB.url,tok:DB.tok},p);const out=$('#sealOut');out.value=JSON.stringify(blob,null,2);out.hidden=false;$('#bSealCopy').hidden=false;$('#sealLink').hidden=false;$('#sealPass').value='';
+ m.textContent='Listo. Copia este texto y pégalo como contenido completo de conexion.json en el repositorio. Al guardarlo, Vercel publica de nuevo y cualquier computadora se conectará al iniciar sesión.'};
+$('#bSealCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#sealOut').value);$('#sealMsg').textContent='Copiado.'}catch(e){$('#sealOut').select();$('#sealMsg').textContent='Selecciónalo y cópialo con Ctrl+C.'}};
 $('#bTzOff').onclick=()=>{DB.url='';DB.tok='';store.set('tz_url','');store.set('tz_tok','');$('#tzUrl').value='';$('#tzTok').value='';tzState('off','')};
 
 let evT=null;function cloudSetEv(){clearTimeout(evT);evT=setTimeout(()=>cloudSet('evento',EV),1000)}

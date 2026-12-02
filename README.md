@@ -39,12 +39,13 @@ Para que los cambios queden para todos, también se pueden editar directamente e
 
 ## Inicio de sesión
 
-Al abrir la página aparece una pantalla de acceso con dos perfiles:
+Al abrir la página se pide usuario y contraseña de administrador. Una vez dentro, todo funciona igual.
 
-- **Jugador:** escribe su nombre (y, si quiere, su número de empleado) y entra directo a una partida individual. No ve los botones de configuración ni de edición. Al terminar, la sesión se cierra para el siguiente jugador.
-- **Organizador:** entra con PIN. Puede configurar el juego, editar el contenido y borrar el ranking. **El PIN de fábrica es `1234`**: cámbialo en *Nuevo juego → Nuevo PIN de organizador* en la computadora que se usará en la feria.
+- **Usuario:** `admin`
+- **Contraseña de fábrica:** `1234`. Cámbiala en *Nuevo juego → Cambiar contraseña de administrador*, en la computadora que se usará en la feria.
+- La sesión se mantiene mientras la pestaña esté abierta; el botón **Cerrar sesión** vuelve a pedir el acceso.
 
-> Es un control de acceso sencillo para la feria, no una medida de seguridad: el código es visible en el repositorio y el PIN se guarda solo en el navegador.
+> Es un control de acceso sencillo para la feria, no una medida de seguridad: el código es visible en el repositorio y la contraseña se guarda solo en el navegador.
 
 ## Notas
 

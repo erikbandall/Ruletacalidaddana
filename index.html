@@ -276,6 +276,8 @@ input[type=password]{font-size:16px;min-height:44px;padding:8px 12px;border-radi
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let REPO_LOGO='';const LG=()=>LOGO||REPO_LOGO;
+{const im=new Image();im.onload=()=>{REPO_LOGO='logo.png';applyBrand();const l=$('#logoLogin');if(l&&!LOGO){l.hidden=false;l.src=REPO_LOGO}};im.src='logo.png'}
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -558,8 +560,8 @@ function fxLoop(){const c=fx.getContext('2d');c.clearRect(0,0,fx.width,fx.height
 
 /* marca */
 let LOGO=store.get('rq_logo',''),EV=store.get('rq_ev','Feria de Calidad · Ingeniería de Manufactura');
-function applyBrand(){const li=$('#logoImg');li.hidden=!LOGO;if(LOGO)li.src=LOGO;$('#subTxt').textContent=EV;$('#evName').value=EV;
- const h=$('#hub');h.classList.toggle('logo',!!LOGO);h.innerHTML=LOGO?'<img alt=""><span>GIRAR</span>':'GIRAR';if(LOGO)h.querySelector('img').src=LOGO}
+function applyBrand(){const li=$('#logoImg');li.hidden=!LG();if(LG())li.src=LG();$('#subTxt').textContent=EV;$('#evName').value=EV;
+ const h=$('#hub');h.classList.toggle('logo',!!LG());h.innerHTML=LG()?'<img alt=""><span>GIRAR</span>':'GIRAR';if(LG())h.querySelector('img').src=LG()}
 $('#evName').addEventListener('input',e=>{EV=e.target.value.trim()||'Feria de Calidad';store.set('rq_ev',EV);cloudSetEv();$('#subTxt').textContent=EV});
 $('#bLogo').onclick=()=>$('#fLogo').click();
 $('#bNoLogo').onclick=()=>{LOGO='';store.set('rq_logo','');cloudSet('logo','');applyBrand()};
@@ -571,7 +573,7 @@ const KP='rq',hp=x=>{let h=2166136261;for(const ch of 'feria-calidad|'+x){h^=ch.
 let fails=0,lockUntil=0;
 const isIn=()=>{try{return sessionStorage.getItem(KP+'_admin')==='1'}catch(e){return false}};
 function showLogin(){try{sessionStorage.removeItem(KP+'_admin')}catch(e){}document.querySelectorAll('.ov.open').forEach(o=>o.classList.remove('open'));
- const li=$('#logoLogin');li.hidden=!LOGO;if(LOGO)li.src=LOGO;$('#evLogin').textContent=EV;$('#lgUser').value='';$('#lgPass').value='';$('#lgMsg').textContent='';open('#ovLogin');setTimeout(()=>$('#lgUser').focus(),50)}
+ const li=$('#logoLogin');li.hidden=!LG();if(LG())li.src=LG();$('#evLogin').textContent=EV;$('#lgUser').value='';$('#lgPass').value='';$('#lgMsg').textContent='';open('#ovLogin');setTimeout(()=>$('#lgUser').focus(),50)}
 $('#fLogin').addEventListener('submit',async e=>{e.preventDefault();if(Date.now()<lockUntil){$('#lgMsg').textContent='Demasiados intentos. Espera unos segundos.';return}
  if(await checkLogin($('#lgUser').value,$('#lgPass').value)){fails=0;try{sessionStorage.setItem(KP+'_admin','1')}catch(e){}close('#ovLogin');cloudLog('login');openSetup(false);passHint()}
  else{fails++;if(fails>=5){fails=0;lockUntil=Date.now()+30000}$('#lgMsg').textContent='Usuario o contraseña incorrectos.';$('#lgPass').select()}});

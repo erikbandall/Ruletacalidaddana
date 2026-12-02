@@ -126,6 +126,14 @@ pre{background:var(--bg);padding:12px;border-radius:8px;overflow-x:auto;font-siz
 @media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}.wheelbox{max-width:min(100%,560px)}}
 @media(max-width:600px){.qwrap{grid-template-columns:minmax(0,1fr)}.andon{flex-direction:row;justify-content:center}.tower{flex-direction:row}.pole,.base{display:none}.opts{grid-template-columns:minmax(0,1fr)}.opt{min-height:60px}}
 @media(prefers-reduced-motion:reduce){.lamp.blink{animation:none}.banner{transition:none}}
+/* acceso */
+#ovLogin{z-index:50;background:repeating-linear-gradient(-45deg,#0b0d0f 0 40px,#12171b 40px 80px)}
+#ovLogin .card{width:min(100%,460px)}
+.lhead{display:flex;gap:14px;align-items:center}.lhead img{height:56px;max-width:160px;object-fit:contain;background:#fff;border-radius:8px;padding:6px 10px}
+.login form{display:flex;flex-direction:column;gap:14px}.login form[hidden]{display:none}
+input[type=password]{font-size:16px;min-height:44px;padding:8px 12px;border-radius:8px;border:2px solid var(--line);background:var(--bg)}
+.who{align-self:center;font-weight:700;padding:0 6px;white-space:nowrap}
+.role-player .org-only{display:none!important}
 </style>
 </head>
 <body>
@@ -133,8 +141,9 @@ pre{background:var(--bg);padding:12px;border-radius:8px;overflow-x:auto;font-siz
 <header class="top">
  <div class="brand"><img id="logoImg" alt="Logo" hidden><div><h1>Ruleta de la Calidad</h1><div class="sub" id="subTxt">Feria de Calidad · Ingeniería de Manufactura</div></div></div>
  <div class="tools">
-  <button class="btn" id="bNew">Nuevo juego</button>
-  <button class="btn" id="bEdit">Preguntas</button>
+  <span class="who" id="who" hidden></span><button class="btn" id="bOut" hidden>Cerrar sesión</button>
+  <button class="btn org-only" id="bNew">Nuevo juego</button>
+  <button class="btn org-only" id="bEdit">Preguntas</button>
   <button class="btn" id="bRank">Ranking</button>
   <button class="btn" id="bMute">Sonido: sí</button>
   <button class="btn" id="bFull">Pantalla completa</button>
@@ -180,6 +189,8 @@ pre{background:var(--bg);padding:12px;border-radius:8px;overflow-x:auto;font-siz
   <label>Nombre del evento<input type="text" id="evName" maxlength="60"></label>
   <label>Logo (PNG o JPG)<span class="pills"><button type="button" id="bLogo">Cargar logo</button><button type="button" id="bNoLogo">Quitar</button></span><input type="file" id="fLogo" accept="image/*" hidden></label>
  </div>
+ <div class="grid2"><label>Nuevo PIN de organizador<input type="password" id="newPin" maxlength="12" inputmode="numeric" autocomplete="new-password"></label><span style="align-self:end"><button type="button" class="btn" id="bPin" style="width:100%">Guardar PIN</button></span></div>
+ <div class="note" id="pinMsg"></div>
  <label class="check"><input type="checkbox" id="chkSpecial" checked> Casillas especiales en la ruleta: <b>DOBLE ×2</b> y <b>PIERDE TURNO</b></label>
  <div class="acts"><button class="btn" id="bCancelSetup">Cancelar</button><button class="btn pri" id="bStart">Comenzar</button></div>
 </div></div></div>
@@ -228,7 +239,23 @@ pre{background:var(--bg);padding:12px;border-radius:8px;overflow-x:auto;font-siz
 <div class="ov" id="ovRank"><div class="card"><div class="hz"></div><div class="cbody">
  <h2>Ranking del reto rápido</h2>
  <div class="podium" id="rankList"></div>
- <div class="acts"><button class="btn" id="bClearRank">Borrar ranking</button><button class="btn pri" id="bCloseRank">Cerrar</button></div>
+ <div class="acts"><button class="btn org-only" id="bClearRank">Borrar ranking</button><button class="btn pri" id="bCloseRank">Cerrar</button></div>
+</div></div></div>
+
+<!-- Acceso -->
+<div class="ov" id="ovLogin"><div class="card login"><div class="hz"></div><div class="cbody">
+ <div class="lhead"><img id="logoLogin" alt="Logo" hidden><div><h2>Ruleta de la Calidad</h2><div class="sub" id="evLogin"></div></div></div>
+ <div class="tabs"><button type="button" id="lgP" class="on">Jugador</button><button type="button" id="lgO">Organizador</button></div>
+ <form id="fP" autocomplete="off">
+  <label>Nombre<input type="text" id="lgName" maxlength="28" required placeholder="Ej. Ana López"></label>
+  <label><span>Número de empleado <span class="note">(opcional)</span></span><input type="text" id="lgEmp" maxlength="12" inputmode="numeric"></label>
+  <button class="btn pri" type="submit">Entrar a jugar</button>
+ </form>
+ <form id="fO" hidden>
+  <label>PIN de organizador<input type="password" id="lgPin" maxlength="12" inputmode="numeric" autocomplete="current-password"></label>
+  <button class="btn pri" type="submit">Entrar</button>
+ </form>
+ <div class="warn" id="lgMsg" role="alert"></div>
 </div></div></div>
 
 <canvas id="fx"></canvas>
@@ -448,12 +475,12 @@ function finish(){
   h=`<h2>¡${esc(sorted[0].name)} gana la feria!</h2><div class="podium">${sorted.map((t,i)=>`<div class="pod${i===0?' first':''}"><span class="n">${i+1}</span><span>${esc(t.name)}</span><span class="pt">${t.score}</span></div>`).join('')}</div>`}
  else{const s=S.solo,r=s.correct/s.total;
   const msg=r===1?'¡Cero defectos! Nivel Six Sigma.':r>=.8?'Proceso capaz: Cpk ≥ 1.33.':r>=.5?'Proceso bajo control, pero hay oportunidad de mejora.':'Defecto detectado: ¡a abrir un 8D!';
-  const rk=rankGet();rk.push({name:s.name,score:s.score,ts:Date.now()});rk.sort((a,b)=>b.score-a.score);store.set('rq_rank',rk.slice(0,50));
+  const rk=rankGet();rk.push({name:s.name,emp:(SESS&&SESS.emp)||'',score:s.score,ts:Date.now()});rk.sort((a,b)=>b.score-a.score);store.set('rq_rank',rk.slice(0,50));
   const pos=rk.findIndex(x=>x.name===s.name&&x.score===s.score)+1;
   h=`<h2>${esc(s.name)}</h2><div class="score">${s.score}</div><p style="font-size:20px;margin:0"><b>${s.correct} de ${s.total}</b> correctas · ${esc(msg)}</p><p class="note" style="margin:0">Lugar #${pos} en el ranking del día.</p>`}
- h+=`<div class="acts"><button class="btn" id="bEndRank">Ver ranking</button><button class="btn pri" id="bAgain">${S.mode==='solo'?'Siguiente visitante':'Jugar otra vez'}</button></div>`;
+ h+=`<div class="acts"><button class="btn" id="bEndRank">Ver ranking</button><button class="btn pri" id="bAgain">${SESS&&SESS.role==='player'?'Terminar y salir':S.mode==='solo'?'Siguiente visitante':'Jugar otra vez'}</button></div>`;
  $('#endBody').innerHTML=h;open('#ovEnd');renderBoard()}
-$('#endBody').addEventListener('click',e=>{if(e.target.id==='bAgain'){close('#ovEnd');openSetup(true)}if(e.target.id==='bEndRank'){close('#ovEnd');openRank()}});
+$('#endBody').addEventListener('click',e=>{if(e.target.id==='bAgain'){close('#ovEnd');if(SESS&&SESS.role==='player')logout();else openSetup(true)}if(e.target.id==='bEndRank'){close('#ovEnd');openRank()}});
 
 /* setup */
 let nT=store.get('rq_nteams',4),names=store.get('rq_names',DEF_NAMES.slice());
@@ -525,8 +552,31 @@ $('#bNoLogo').onclick=()=>{LOGO='';store.set('rq_logo','');applyBrand()};
 $('#fLogo').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,500/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);LOGO=c.toDataURL('image/png');store.set('rq_logo',LOGO);applyBrand()};im.src=rd.result};rd.readAsDataURL(f);e.target.value=''});
 applyBrand();
 
+/* acceso */
+const KP='rq',hp=x=>{let h=2166136261;for(const ch of 'feria-calidad|'+x){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)>>>0}return h.toString(16)},PDEF=hp('1234');
+let SESS=null;try{SESS=JSON.parse(sessionStorage.getItem(KP+'_sess')||'null')}catch(e){}
+let fails=0,lockUntil=0;
+function setSess(x){SESS=x;try{x?sessionStorage.setItem(KP+'_sess',JSON.stringify(x)):sessionStorage.removeItem(KP+'_sess')}catch(e){}
+ document.body.classList.toggle('role-player',!!x&&x.role==='player');const w=$('#who');w.hidden=!x;w.textContent=x?(x.role==='org'?'Organizador':x.name):'';$('#bOut').hidden=!x}
+function lgTab(o){$('#lgP').classList.toggle('on',!o);$('#lgO').classList.toggle('on',o);$('#fP').hidden=o;$('#fO').hidden=!o;$('#lgMsg').textContent='';setTimeout(()=>(o?$('#lgPin'):$('#lgName')).focus(),50)}
+function showLogin(){setSess(null);document.querySelectorAll('.ov.open').forEach(o=>o.classList.remove('open'));
+ const li=$('#logoLogin');li.hidden=!LOGO;if(LOGO)li.src=LOGO;$('#evLogin').textContent=EV;$('#lgName').value='';$('#lgEmp').value='';$('#lgPin').value='';lgTab(false);open('#ovLogin')}
+$('#lgP').onclick=()=>lgTab(false);$('#lgO').onclick=()=>lgTab(true);
+$('#fP').addEventListener('submit',e=>{e.preventDefault();const n=$('#lgName').value.trim();if(!n){$('#lgMsg').textContent='Escribe tu nombre.';return}
+ setSess({role:'player',name:n,emp:$('#lgEmp').value.trim()});close('#ovLogin');startPlayer()});
+$('#fO').addEventListener('submit',e=>{e.preventDefault();if(Date.now()<lockUntil){$('#lgMsg').textContent='Demasiados intentos. Espera unos segundos.';return}
+ if(hp($('#lgPin').value)===store.get(KP+'_pin',PDEF)){fails=0;setSess({role:'org',name:'Organizador'});close('#ovLogin');openSetup(false);pinHint()}
+ else{fails++;if(fails>=5){fails=0;lockUntil=Date.now()+30000}$('#lgMsg').textContent='PIN incorrecto.';$('#lgPin').select()}});
+function pinHint(){$('#pinMsg').textContent=store.get(KP+'_pin',PDEF)===PDEF?'Estás usando el PIN de fábrica (1234). Cámbialo antes de la feria.':''}
+$('#bPin').onclick=()=>{const v=$('#newPin').value.trim();if(v.length<4){$('#pinMsg').textContent='El PIN debe tener al menos 4 caracteres.';return}store.set(KP+'_pin',hp(v));$('#newPin').value='';$('#pinMsg').textContent='PIN actualizado.'};
+function logout(){clearInterval(timer);Q=null;S.started=false;$('#hub').disabled=true;$('#bSpin').disabled=true;renderBoard();showLogin()}
+$('#bOut').onclick=logout;
+function startPlayer(){setTab('solo');$('#soloName').value=SESS.name;$('#bStart').click()}
+['soloN','selTimeS','selTimeT','selRounds'].forEach(id=>{const el=$('#'+id),v=store.get('rq_sel_'+id,null);if(v!=null&&[...el.options].some(o=>o.value===v))el.value=v;el.addEventListener('change',()=>store.set('rq_sel_'+id,el.value))});
+{const c=$('#chkSpecial'),v=store.get('rq_sel_special',null);if(v!=null)c.checked=v;c.addEventListener('change',()=>store.set('rq_sel_special',c.checked))}
+
 /* init */
-setMute();buildSegs();renderBoard();$('#hub').disabled=true;$('#bSpin').disabled=true;openSetup(false);
+setMute();buildSegs();renderBoard();$('#hub').disabled=true;$('#bSpin').disabled=true;if(SESS&&SESS.role==='org'){setSess(SESS);openSetup(false);pinHint()}else showLogin();
 }
 </script>
 </body>

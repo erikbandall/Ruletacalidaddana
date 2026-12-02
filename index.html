@@ -132,6 +132,9 @@ pre{background:var(--bg);padding:12px;border-radius:8px;overflow-x:auto;font-siz
 .lhead{display:flex;gap:14px;align-items:center}.lhead img{height:56px;max-width:160px;object-fit:contain;background:#fff;border-radius:8px;padding:6px 10px}
 #fLogin{display:flex;flex-direction:column;gap:14px}
 input[type=password]{font-size:16px;min-height:44px;padding:8px 12px;border-radius:8px;border:2px solid var(--line);background:var(--bg)}
+.tz{align-self:center;font-size:13px;font-weight:700;padding:6px 10px;border-radius:99px;border:2px solid var(--line);white-space:nowrap}
+.tz.on{border-color:var(--ok);color:var(--ok)}.tz.err{border-color:var(--bad);color:var(--bad)}
+.tzbox{border:2px solid var(--line);border-radius:10px;padding:10px 14px}.tzbox summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center;gap:6px}
 </style>
 </head>
 <body>
@@ -139,6 +142,7 @@ input[type=password]{font-size:16px;min-height:44px;padding:8px 12px;border-radi
 <header class="top">
  <div class="brand"><img id="logoImg" alt="Logo" hidden><div><h1>Ruleta de la Calidad</h1><div class="sub" id="subTxt">Feria de Calidad · Ingeniería de Manufactura</div></div></div>
  <div class="tools">
+  <span class="tz off" id="tzChip">Sin BD</span>
   <button class="btn" id="bOut">Cerrar sesión</button>
   <button class="btn" id="bNew">Nuevo juego</button>
   <button class="btn" id="bEdit">Preguntas</button>
@@ -187,6 +191,10 @@ input[type=password]{font-size:16px;min-height:44px;padding:8px 12px;border-radi
   <label>Nombre del evento<input type="text" id="evName" maxlength="60"></label>
   <label>Logo (PNG o JPG)<span class="pills"><button type="button" id="bLogo">Cargar logo</button><button type="button" id="bNoLogo">Quitar</button></span><input type="file" id="fLogo" accept="image/*" hidden></label>
  </div>
+ <details class="tzbox"><summary>Base de datos Turso <span id="tzSum" class="note"></span></summary>
+ <div class="grid2" style="margin-top:12px"><label>URL de la base<input type="text" id="tzUrl" placeholder="libsql://mi-base-mi-org.turso.io" autocomplete="off" spellcheck="false"></label><label>Token<input type="password" id="tzTok" placeholder="Token de la base" autocomplete="off"></label></div>
+ <div class="acts" style="justify-content:flex-start;margin-top:12px"><button type="button" class="btn pri" id="bTz">Conectar y probar</button><button type="button" class="btn" id="bTzOff">Desconectar</button></div>
+ <div class="note" id="tzMsg" style="margin-top:8px"></div></details>
  <div class="grid2"><label>Cambiar contraseña de administrador<input type="password" id="newPass" maxlength="40" autocomplete="new-password"></label><span style="align-self:end"><button type="button" class="btn" id="bPass" style="width:100%">Guardar contraseña</button></span></div>
  <div class="note" id="passMsg"></div>
  <label class="check"><input type="checkbox" id="chkSpecial" checked> Casillas especiales en la ruleta: <b>DOBLE ×2</b> y <b>PIERDE TURNO</b></label>
@@ -425,6 +433,7 @@ function resolve(k){
  let pts=0;
  if(right){pts=100*Q.mult;if(S.mode==='solo')pts+=Math.round(Q.left*5);p.score+=pts;if(S.mode==='solo')p.correct++;sfx.good();confetti()}
  else (k<0?sfx.buzz:sfx.bad)();
+ recAns(p.name,Q.t.name,q.q,k<0?'(sin respuesta)':q.opts[Q.order[k]],right,pts,S.time-Q.left);
  $('#qfoot').hidden=true;
  const exp=q.exp?`<p>${esc(q.exp)}</p>`:'';
  let html=right?`<h3>¡Correcto! +${pts} pts</h3>${exp}`:`<h3>${k<0?'¡Tiempo!':'Incorrecto'}</h3><p>Respuesta: <b>${esc(q.opts[q.ok])}</b></p>${exp}`;
@@ -435,7 +444,7 @@ function resolve(k){
 $('#opts').addEventListener('click',e=>{const b=e.target.closest('.opt');if(b&&!b.disabled)resolve(+b.dataset.k)});
 $('#res').addEventListener('click',e=>{
  const rb=e.target.closest('[data-reb]');
- if(rb&&!rb.disabled){const t=S.teams[+rb.dataset.reb];t.score+=50*Q.mult;sfx.good();confetti();document.querySelectorAll('[data-reb]').forEach(b=>{b.disabled=true;if(b===rb)b.classList.add('on')});renderBoard()}
+ if(rb&&!rb.disabled){const t=S.teams[+rb.dataset.reb];t.score+=50*Q.mult;recAns(t.name,Q.t.name,Q.q.q,'(rebote)',true,50*Q.mult,0);sfx.good();confetti();document.querySelectorAll('[data-reb]').forEach(b=>{b.disabled=true;if(b===rb)b.classList.add('on')});renderBoard()}
  if(e.target.id==='bNext'){close('#ovQ');Q=null;nextTurn()}});
 $('#b5050').addEventListener('click',()=>{if(!Q||Q.done)return;const p=who();if(!p.fifty)return;p.fifty=false;
  const okK=Q.order.indexOf(Q.q.ok),wrong=shuffle(Q.order.map((_,i)=>i).filter(i=>i!==okK)),hide=wrong.slice(0,Math.max(1,wrong.length-1));
@@ -449,7 +458,7 @@ function nextTurn(){
  $('#hub').disabled=false;$('#bSpin').disabled=false;renderBoard()}
 
 /* board */
-function rankGet(){return store.get('rq_rank',[])}
+let RREM=null;function rankGet(){return RREM||store.get('rq_rank',[])}
 function renderBoard(){
  const b=$('#board');
  if(!S.started){$('#tSmall').textContent='Listo para jugar';$('#tBig').textContent='Configura el juego';b.innerHTML=`<h3>Tablero</h3><div class="row"><span class="nm">Toca “Nuevo juego”</span></div>`;return}
@@ -463,6 +472,7 @@ function renderBoard(){
 /* finish */
 function finish(){
  S.started=false;$('#hub').disabled=true;$('#bSpin').disabled=true;sfx.fan();confetti();
+ {const w=S.teams.slice().sort((a,b)=>b.score-a.score)[0];recEnd(S.mode==='teams'?{jugador:w.name,equipos:S.teams.map(t=>({nombre:t.name,puntos:t.score})),puntaje:w.score,total:S.rounds}:{jugador:S.solo.name,puntaje:S.solo.score,aciertos:S.solo.correct,total:S.solo.total}).then(syncRank)}
  let h='';
  if(S.mode==='teams'){const sorted=S.teams.slice().sort((a,b)=>b.score-a.score);
   h=`<h2>¡${esc(sorted[0].name)} gana la feria!</h2><div class="podium">${sorted.map((t,i)=>`<div class="pod${i===0?' first':''}"><span class="n">${i+1}</span><span>${esc(t.name)}</span><span class="pt">${t.score}</span></div>`).join('')}</div>`}
@@ -490,7 +500,7 @@ $('#bStart').onclick=()=>{
  if(S.mode==='teams'){const ns=[...document.querySelectorAll('#teamNames input')].map((i,k)=>i.value.trim()||DEF_NAMES[k]);names=ns.concat(names.slice(ns.length));store.set('rq_names',names);store.set('rq_nteams',nT);
   S.teams=ns.map(n=>({name:n,score:0,fifty:true}));S.rounds=+$('#selRounds').value;S.time=+$('#selTimeT').value}
  else{S.solo={name:$('#soloName').value.trim()||'Visitante',score:0,correct:0,q:0,total:+$('#soloN').value,fifty:true};S.time=+$('#selTimeS').value}
- S.started=true;buildSegs();close('#ovSetup');$('#hub').disabled=false;$('#bSpin').disabled=false;renderBoard();$('#bSpin').focus()};
+ S.started=true;buildSegs();close('#ovSetup');recStart(S.mode,S.mode==='solo'?S.solo.name:S.teams.map(t=>t.name).join(', '));$('#hub').disabled=false;$('#bSpin').disabled=false;renderBoard();$('#bSpin').focus()};
 $('#bCancelSetup').onclick=()=>close('#ovSetup');
 
 /* editor */
@@ -500,13 +510,13 @@ $('#txt').addEventListener('input',editStatus);
 $('#bSample').onclick=()=>{$('#txt').value=SAMPLE;editStatus()};
 $('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#txt').value);$('#editMsg').textContent='Texto copiado. Guárdalo en un archivo para respaldarlo.'}catch(e){$('#txt').select();$('#editMsg').textContent='Selecciona y copia con Ctrl+C.'}};
 $('#bSave').onclick=()=>{const r=editStatus();if(r.topics.length<2){$('#editMsg').textContent='Necesitas al menos 2 temas con preguntas válidas.';return}
- QTXT=$('#txt').value;TOPICS=r.topics;store.set('rq_text3',QTXT);S.used={};buildSegs();$('#editMsg').textContent='Guardado. La ruleta ya usa tus temas.';setTimeout(()=>close('#ovEdit'),700)};
+ QTXT=$('#txt').value;TOPICS=r.topics;store.set('rq_text3',QTXT);cloudSet('preguntas',QTXT);S.used={};buildSegs();$('#editMsg').textContent='Guardado. La ruleta ya usa tus temas.';setTimeout(()=>close('#ovEdit'),700)};
 $('#bCloseEdit').onclick=()=>close('#ovEdit');
 
 /* ranking */
 function openRank(){const rk=rankGet().slice(0,10);$('#rankList').innerHTML=rk.length?rk.map((r,i)=>`<div class="pod${i===0?' first':''}"><span class="n">${i+1}</span><span>${esc(r.name)}</span><span class="pt">${r.score}</span></div>`).join(''):'<p class="note">Aún no hay jugadores en el reto rápido.</p>';$('#bClearRank').textContent='Borrar ranking';open('#ovRank')}
 $('#bRank').onclick=openRank;$('#bCloseRank').onclick=()=>close('#ovRank');
-$('#bClearRank').onclick=e=>{const b=e.currentTarget;if(b.dataset.sure){store.set('rq_rank',[]);delete b.dataset.sure;openRank();renderBoard()}else{b.dataset.sure=1;b.textContent='¿Seguro? Toca otra vez'}};
+$('#bClearRank').onclick=e=>{const b=e.currentTarget;if(b.dataset.sure){store.set('rq_rank',[]);if(RREM){RREM=[];dbw(["UPDATE partidas SET oculto=1 WHERE app='ruleta' AND modo='solo' AND fecha=?",[hoy()]])}delete b.dataset.sure;openRank();renderBoard()}else{b.dataset.sure=1;b.textContent='¿Seguro? Toca otra vez'}};
 
 /* misc */
 function open(id){$(id).classList.add('open')}
@@ -539,10 +549,10 @@ function fxLoop(){const c=fx.getContext('2d');c.clearRect(0,0,fx.width,fx.height
 let LOGO=store.get('rq_logo',''),EV=store.get('rq_ev','Feria de Calidad · Ingeniería de Manufactura');
 function applyBrand(){const li=$('#logoImg');li.hidden=!LOGO;if(LOGO)li.src=LOGO;$('#subTxt').textContent=EV;$('#evName').value=EV;
  const h=$('#hub');h.classList.toggle('logo',!!LOGO);h.innerHTML=LOGO?'<img alt=""><span>GIRAR</span>':'GIRAR';if(LOGO)h.querySelector('img').src=LOGO}
-$('#evName').addEventListener('input',e=>{EV=e.target.value.trim()||'Feria de Calidad';store.set('rq_ev',EV);$('#subTxt').textContent=EV});
+$('#evName').addEventListener('input',e=>{EV=e.target.value.trim()||'Feria de Calidad';store.set('rq_ev',EV);cloudSetEv();$('#subTxt').textContent=EV});
 $('#bLogo').onclick=()=>$('#fLogo').click();
-$('#bNoLogo').onclick=()=>{LOGO='';store.set('rq_logo','');applyBrand()};
-$('#fLogo').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,500/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);LOGO=c.toDataURL('image/png');store.set('rq_logo',LOGO);applyBrand()};im.src=rd.result};rd.readAsDataURL(f);e.target.value=''});
+$('#bNoLogo').onclick=()=>{LOGO='';store.set('rq_logo','');cloudSet('logo','');applyBrand()};
+$('#fLogo').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,500/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);LOGO=c.toDataURL('image/png');store.set('rq_logo',LOGO);cloudSet('logo',LOGO);applyBrand()};im.src=rd.result};rd.readAsDataURL(f);e.target.value=''});
 applyBrand();
 
 /* acceso */
@@ -552,13 +562,69 @@ const isIn=()=>{try{return sessionStorage.getItem(KP+'_admin')==='1'}catch(e){re
 function showLogin(){try{sessionStorage.removeItem(KP+'_admin')}catch(e){}document.querySelectorAll('.ov.open').forEach(o=>o.classList.remove('open'));
  const li=$('#logoLogin');li.hidden=!LOGO;if(LOGO)li.src=LOGO;$('#evLogin').textContent=EV;$('#lgUser').value='';$('#lgPass').value='';$('#lgMsg').textContent='';open('#ovLogin');setTimeout(()=>$('#lgUser').focus(),50)}
 $('#fLogin').addEventListener('submit',e=>{e.preventDefault();if(Date.now()<lockUntil){$('#lgMsg').textContent='Demasiados intentos. Espera unos segundos.';return}
- if($('#lgUser').value.trim().toLowerCase()==='admin'&&hp($('#lgPass').value)===store.get(KP+'_pass',PDEF)){fails=0;try{sessionStorage.setItem(KP+'_admin','1')}catch(e){}close('#ovLogin');openSetup(false);passHint()}
+ if($('#lgUser').value.trim().toLowerCase()==='admin'&&hp($('#lgPass').value)===store.get(KP+'_pass',PDEF)){fails=0;try{sessionStorage.setItem(KP+'_admin','1')}catch(e){}close('#ovLogin');cloudLog('login');openSetup(false);passHint()}
  else{fails++;if(fails>=5){fails=0;lockUntil=Date.now()+30000}$('#lgMsg').textContent='Usuario o contraseña incorrectos.';$('#lgPass').select()}});
 function passHint(){$('#passMsg').textContent=store.get(KP+'_pass',PDEF)===PDEF?'Estás usando la contraseña de fábrica (1234). Cámbiala antes de la feria.':''}
 $('#bPass').onclick=()=>{const v=$('#newPass').value;if(v.length<4){$('#passMsg').textContent='La contraseña debe tener al menos 4 caracteres.';return}store.set(KP+'_pass',hp(v));$('#newPass').value='';$('#passMsg').textContent='Contraseña actualizada.'};
-$('#bOut').onclick=()=>{clearInterval(timer);Q=null;S.started=false;$('#hub').disabled=true;$('#bSpin').disabled=true;renderBoard();showLogin()};
+$('#bOut').onclick=()=>{cloudLog('logout');clearInterval(timer);Q=null;S.started=false;$('#hub').disabled=true;$('#bSpin').disabled=true;renderBoard();showLogin()};
 
+const APP='ruleta';
+/* turso */
+const DB={url:store.get('tz_url',''),tok:store.get('tz_tok',''),q:store.get(KP+'_tzq',[]),st:'off',err:''};
+const uid=()=>{try{return crypto.randomUUID()}catch(e){return Date.now().toString(36)+Math.random().toString(36).slice(2)}};
+const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const ahora=()=>new Date().toISOString();
+const tzUrl=()=>{let u=DB.url.trim().replace(/^(libsql|turso|wss?|http):\/\//,'https://');if(!/^https:\/\//.test(u))u='https://'+u;return u.replace(/\/+$/,'')+'/v2/pipeline'};
+const targ=v=>v==null?{type:'null'}:typeof v==='number'?(Number.isInteger(v)?{type:'integer',value:String(v)}:{type:'float',value:v}):{type:'text',value:String(v)};
+async function tz(stmts){
+ const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),20000);let r;
+ try{r=await fetch(tzUrl(),{method:'POST',signal:ctl.signal,headers:{Authorization:'Bearer '+DB.tok,'Content-Type':'application/json'},body:JSON.stringify({requests:[...stmts.map(s=>({type:'execute',stmt:{sql:s[0],args:(s[1]||[]).map(targ)}})),{type:'close'}]})})}
+ catch(e){throw new Error(/claude\.ai|claudeusercontent/.test(location.href)?'Esta vista no permite conexiones externas: abre la página desde GitHub Pages.':'Sin conexión con Turso (revisa la URL y el internet).')}
+ finally{clearTimeout(to)}
+ if(!r.ok){const e=new Error(r.status===401||r.status===403?'Token inválido o sin permiso (HTTP '+r.status+').':r.status===404?'No se encontró la base (revisa la URL).':'Turso respondió HTTP '+r.status+'.');throw e}
+ const j=await r.json();
+ return stmts.map((_,i)=>{const x=j.results[i];if(!x||x.type==='error'){const e=new Error((x&&x.error&&x.error.message)||'Error SQL');e.sql=true;throw e}const R=x.response.result;return R.rows.map(row=>Object.fromEntries(R.cols.map((c,k)=>[c.name,row[k].type==='null'?null:row[k].value])))})}
+const SCHEMA=[
+["CREATE TABLE IF NOT EXISTS ajustes(app TEXT NOT NULL,clave TEXT NOT NULL,valor TEXT,actualizado TEXT,PRIMARY KEY(app,clave))"],
+["CREATE TABLE IF NOT EXISTS partidas(id TEXT PRIMARY KEY,app TEXT NOT NULL,modo TEXT,jugador TEXT,equipos TEXT,puntaje INTEGER,aciertos INTEGER,total INTEGER,intentos INTEGER,duracion_s INTEGER,fecha TEXT,inicio TEXT,fin TEXT,oculto INTEGER DEFAULT 0)"],
+["CREATE TABLE IF NOT EXISTS respuestas(id INTEGER PRIMARY KEY AUTOINCREMENT,partida TEXT,app TEXT,equipo TEXT,tema TEXT,pregunta TEXT,respuesta TEXT,correcta INTEGER,puntos INTEGER,segundos REAL,creado TEXT)"],
+["CREATE TABLE IF NOT EXISTS memorama_pares(id TEXT PRIMARY KEY,cat TEXT,nombre TEXT,descr TEXT,svg TEXT,img TEXT,activo INTEGER,propio INTEGER,orden INTEGER,actualizado TEXT)"],
+["CREATE TABLE IF NOT EXISTS accesos(id INTEGER PRIMARY KEY AUTOINCREMENT,app TEXT,evento TEXT,creado TEXT)"],
+["CREATE INDEX IF NOT EXISTS ix_partidas ON partidas(app,modo,fecha)"]];
+function tzState(s,msg){if(s)DB.st=s;if(msg!=null)DB.err=msg;const n=DB.q.length,c=$('#tzChip');
+ const t=DB.st==='on'?(n?`BD: enviando ${n}`:'BD conectada'):DB.st==='err'?`BD sin conexión${n?' · '+n+' pendientes':''}`:'Sin BD';
+ c.textContent=t;c.className='tz '+DB.st;c.title=DB.err||'';
+ const m=$('#tzMsg');if(m)m.textContent=DB.st==='on'?`Conectado. Todo se guarda en Turso.${n?' Pendientes de enviar: '+n+'.':''}`:DB.st==='err'?DB.err+(n?` Hay ${n} registros guardados aquí que se enviarán al reconectar.`:''):'Sin conexión configurada: los datos se guardan solo en este navegador.';
+ $('#tzSum').textContent='· '+t}
+function saveQ(){store.set(KP+'_tzq',DB.q)}
+function dbw(...stmts){if(!DB.url||!DB.tok)return Promise.resolve();DB.q.push(...stmts);saveQ();tzState();return flush()}
+let fl=null;
+function flush(){if(fl)return fl;if(!DB.q.length||!DB.url||!DB.tok)return Promise.resolve();
+ fl=(async()=>{try{while(DB.q.length){const n=Math.min(DB.q.length,20),b=DB.q.slice(0,n);try{await tz(b)}catch(e){if(!e.sql)throw e;console.warn('Turso:',e.message)}DB.q.splice(0,n);saveQ()}tzState('on','')}catch(e){tzState('err',e.message)}finally{fl=null;tzState()}})();return fl}
+setInterval(flush,20000);addEventListener('online',flush);
+async function tzConnect(){if(!DB.url||!DB.tok){tzState('off','');return false}try{await tz(SCHEMA);tzState('on','');await pull();await flush();return true}catch(e){tzState('err',e.message);return false}}
+function cloudSet(k,v){return dbw(["INSERT INTO ajustes(app,clave,valor,actualizado) VALUES(?,?,?,?) ON CONFLICT(app,clave) DO UPDATE SET valor=excluded.valor,actualizado=excluded.actualizado",[APP,k,v,ahora()]])}
+function cloudLog(ev){return dbw(["INSERT INTO accesos(app,evento,creado) VALUES(?,?,?)",[APP,ev,ahora()]])}
+let REC=null;
+function recStart(modo,jugador){REC={id:uid(),modo,jugador,inicio:ahora(),t0:Date.now()}}
+function recAns(equipo,tema,preg,resp,ok,pts,seg){if(!REC)return;dbw(["INSERT INTO respuestas(partida,app,equipo,tema,pregunta,respuesta,correcta,puntos,segundos,creado) VALUES(?,?,?,?,?,?,?,?,?,?)",[REC.id,APP,equipo,tema,preg,resp,ok?1:0,pts,Math.round(seg*10)/10,ahora()]])}
+function recEnd(o){if(!REC)return Promise.resolve();const R=REC;REC=null;
+ return dbw(["INSERT OR REPLACE INTO partidas(id,app,modo,jugador,equipos,puntaje,aciertos,total,intentos,duracion_s,fecha,inicio,fin) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",[R.id,APP,R.modo,o.jugador??R.jugador,o.equipos?JSON.stringify(o.equipos):null,o.puntaje??null,o.aciertos??null,o.total??null,o.intentos??null,o.dur??Math.round((Date.now()-R.t0)/1000),hoy(),R.inicio,ahora()]])}
+async function tzQuery(sql,args){if(DB.st!=='on')return null;try{const[rows]=await tz([[sql,args]]);return rows}catch(e){return null}}
+$('#tzUrl').value=DB.url;$('#tzTok').value=DB.tok;
+$('#bTz').onclick=async()=>{DB.url=$('#tzUrl').value.trim();DB.tok=$('#tzTok').value.trim();store.set('tz_url',DB.url);store.set('tz_tok',DB.tok);
+ if(!DB.url||!DB.tok){$('#tzMsg').textContent='Escribe la URL y el token.';return}$('#tzMsg').textContent='Conectando…';$('#bTz').disabled=true;await tzConnect();$('#bTz').disabled=false};
+$('#bTzOff').onclick=()=>{DB.url='';DB.tok='';store.set('tz_url','');store.set('tz_tok','');$('#tzUrl').value='';$('#tzTok').value='';tzState('off','')};
+
+let evT=null;function cloudSetEv(){clearTimeout(evT);evT=setTimeout(()=>cloudSet('evento',EV),1000)}
+async function syncRank(){const r=await tzQuery("SELECT jugador,puntaje FROM partidas WHERE app='ruleta' AND modo='solo' AND fecha=? AND IFNULL(oculto,0)=0 ORDER BY puntaje DESC LIMIT 50",[hoy()]);if(r){RREM=r.map(x=>({name:x.jugador,score:+x.puntaje}));renderBoard()}}
+async function pull(){const[rows]=await tz([["SELECT clave,valor FROM ajustes WHERE app=?",[APP]]]);const m=Object.fromEntries(rows.map(r=>[r.clave,r.valor]));
+ if(m.preguntas){const r=parse(m.preguntas);if(r.topics.length>=2&&m.preguntas!==QTXT){QTXT=m.preguntas;TOPICS=r.topics;store.set('rq_text3',QTXT);S.used={};buildSegs()}}else cloudSet('preguntas',QTXT);
+ if(m.evento){EV=m.evento;store.set('rq_ev',EV)}else cloudSet('evento',EV);
+ if('logo' in m){LOGO=m.logo||'';store.set('rq_logo',LOGO)}else if(LOGO)cloudSet('logo',LOGO);
+ applyBrand();if(!$('#ovLogin').classList.contains('open'))$('#subTxt').textContent=EV;await syncRank()}
 /* init */
+tzState();tzConnect();
 setMute();buildSegs();renderBoard();$('#hub').disabled=true;$('#bSpin').disabled=true;if(isIn()){openSetup(false);passHint()}else showLogin();
 }
 </script>
